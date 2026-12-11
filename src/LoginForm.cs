@@ -22,6 +22,7 @@ namespace PowerPosWin
         private Label _hintTitle;
         private Label _hintDetail;
         private Label _footer;
+        private Label _themeLink;
         private IconButton _close;
         private IconButton _minimize;
         private bool _busy;
@@ -125,6 +126,15 @@ namespace PowerPosWin
 
             _footer = MakeLabel("Your data never leaves this computer.   ·   Version " + Application.ProductVersion, 8.5f, Theme.Muted, false);
             _right.Controls.Add(_footer);
+            _themeLink = MakeLabel(Theme.IsDark ? "Switch to light theme" : "Switch to dark theme", 8.5f, Theme.Brand, true);
+            _themeLink.Cursor = Cursors.Hand;
+            _themeLink.Click += delegate
+            {
+                Theme.SavePreference(!Theme.IsDark);
+                Application.Restart();
+                Application.Exit();
+            };
+            _right.Controls.Add(_themeLink);
 
             _right.Resize += delegate { LayoutRight(); };
             Resize += delegate { LayoutForm(); };
@@ -180,6 +190,7 @@ namespace PowerPosWin
             _hintTitle.SetBounds(18, 10, contentWidth - 70, 18);
             _hintDetail.SetBounds(18, 30, contentWidth - 70, 38);
             _footer.SetBounds(left, ClientSize.Height - 46, contentWidth, 20);
+            _themeLink.SetBounds(left, ClientSize.Height - 72, contentWidth, 20);
         }
 
         private void CenterOnScreen()
