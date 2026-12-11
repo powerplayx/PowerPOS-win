@@ -123,7 +123,7 @@ namespace PowerPosWin
             _hintDetail.BackColor = Color.Transparent;
             _hint.Controls.Add(_hintDetail);
 
-            _footer = MakeLabel("Your data never leaves this computer.", 8.5f, Theme.Muted, false);
+            _footer = MakeLabel("Your data never leaves this computer.   ·   Version " + Application.ProductVersion, 8.5f, Theme.Muted, false);
             _right.Controls.Add(_footer);
 
             _right.Resize += delegate { LayoutRight(); };
