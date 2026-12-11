@@ -411,7 +411,7 @@ namespace PowerPosWin
                 using (GraphicsPath path = Theme.RoundRect(rect, 14f))
                 {
                     using (SolidBrush brush = new SolidBrush(Theme.BrandFaint)) g.FillPath(brush, path);
-                    using (Pen pen = new Pen(Color.FromArgb(255, 255, 226, 214), 1f)) g.DrawPath(pen, path);
+                    using (Pen pen = new Pen(Theme.BrandSoft, 1f)) g.DrawPath(pen, path);
                 }
                 Theme.Text(g, "Amount due", Theme.Font(9.5f), Theme.BrandDeep, new RectangleF(20, 12, 200, 20), StringAlignment.Near, StringAlignment.Center, false, false);
                 Theme.Text(g, CurrencySymbol + Total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture), Theme.Bold(26f), Theme.Ink, new RectangleF(18, 32, Width - 36, 42), StringAlignment.Near, StringAlignment.Center, false, true);

@@ -90,8 +90,8 @@ namespace PowerPosWin
                     border = _hover ? Theme.LineStrong : Theme.LineStrong;
                     break;
                 case ButtonVariant.Soft:
-                    fill = _pressed ? Color.FromArgb(255, 255, 226, 214) : (_hover ? Color.FromArgb(255, 255, 228, 216) : Theme.BrandSoft);
-                    text = Theme.BrandDeep;
+                    fill = _pressed ? Theme.BrandDark : (_hover ? Theme.Brand : Theme.BrandSoft);
+                    text = _pressed || _hover ? Color.White : Theme.BrandDeep;
                     border = Color.Transparent;
                     break;
                 case ButtonVariant.Ghost:
@@ -105,8 +105,8 @@ namespace PowerPosWin
                     border = fill;
                     break;
                 case ButtonVariant.Danger:
-                    fill = _pressed ? Color.FromArgb(255, 251, 221, 224) : (_hover ? Color.FromArgb(255, 253, 238, 239) : Theme.RedSoft);
-                    text = Theme.Red;
+                    fill = _pressed ? Theme.Red : (_hover ? Theme.Mix(Theme.Red, Color.White, 0.18) : Theme.RedSoft);
+                    text = _pressed || _hover ? Color.White : Theme.Red;
                     border = Color.Transparent;
                     break;
                 case ButtonVariant.Success:
