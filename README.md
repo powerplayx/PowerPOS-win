@@ -22,6 +22,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 - **Pending bills** — resume (items become locked "ordered" lines) or delete (managers/admins).
 - **Checkout** — cash, card or QR/transfer; PromptPay QR for the exact total; cash received, quick-cash, change; sale note. **Order more** is available on the hold and payment dialogs and returns to the register with the current order intact. Cancelling a payment asks for confirmation and keeps the order in the cart.
 - **Safe cancelling** — every Cancel button asks before discarding form changes, a held-order note, PromptPay settings, shop settings or a payment.
+- **Safe item removal** — removing a cart item with **×**, or reducing its quantity to zero, asks for confirmation.
 - **Receipt** — thermal-style preview, print to the Windows default printer, or save a `.txt` copy. QR/transfer bills carry the PromptPay QR at the bottom of the receipt, and the uploaded shop logo replaces the default mark at the top.
 - **Sales** — today's revenue/bills/held bills and recent receipts, with CSV export.
 - **Photo import** — the exact PHP filename convention, including folder-per-category bulk import.
@@ -36,7 +37,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 
 ## Install with the MSI (recommended)
 
-`PowerPOS-win-1.0.7.msi` is a standard Windows Installer package. Double-click it and approve the UAC
+`PowerPOS-win-1.0.8.msi` is a standard Windows Installer package. Double-click it and approve the UAC
 prompt; the installer wizard then installs to **`C:\Program Files\PowerPOS`**, creating that folder if
 it does not exist.
 
@@ -54,13 +55,13 @@ cleanest upgrade path.
 Silent deployment from an elevated command prompt:
 
 ```bat
-msiexec /i "PowerPOS-win-1.0.7.msi" /qn
+msiexec /i "PowerPOS-win-1.0.8.msi" /qn
 ```
 
 Uninstall from **Apps & features**, or silently with:
 
 ```bat
-msiexec /x "PowerPOS-win-1.0.7.msi" /qn
+msiexec /x "PowerPOS-win-1.0.8.msi" /qn
 ```
 
 Windows Installer handles the Program Files permissions itself, so there is no custom extraction step
@@ -74,7 +75,7 @@ that can fail after copying files.
 
 ## Run it without installing
 
-Extract `PowerPOS-win-1.0.7.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
+Extract `PowerPOS-win-1.0.8.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
 
 Sign in with one of the demo accounts:
 
@@ -181,7 +182,7 @@ The project compiles with the C# compiler that ships with Windows — no SDK, Nu
 ```powershell
 cd PowerPOS-Win
 powershell -ExecutionPolicy Bypass -File build.ps1        # builds dist\PowerPOS win.exe + assets + seed
-powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.7.msi with WiX
+powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.8.msi with WiX
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test  # also builds tests\SelfTest.exe
 .\tests\SelfTest.exe                                      # 59 data-layer checks
 ```
@@ -224,7 +225,7 @@ Design tokens (colours, radii, typography) are taken from the PHP app's `assets/
 - **Unexpected error** — check `error.log` in the data folder; the app also shows the path.
 - **MSI installation blocked** — approve the UAC prompt (Program Files requires administrator rights).
   If an older **PowerPOS win** entry exists in Apps & features, uninstall it first. For diagnostics:
-  `msiexec /i "PowerPOS-win-1.0.7.msi" /l*v msi.log`.
+  `msiexec /i "PowerPOS-win-1.0.8.msi" /l*v msi.log`.
 - **Receipt prints on the wrong paper** — the receipt is laid out for 80 mm thermal paper;
   set your receipt printer as the Windows default printer before clicking Print.
 - **Forgot the demo password** — the seed accounts are fixed; for a production shop, replace the

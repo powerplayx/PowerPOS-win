@@ -781,6 +781,7 @@ namespace PowerPosWin
             if (line == null || line.Locked) return;
             if (quantity <= 0d)
             {
+                if (!ConfirmRemoveLine(line)) { RebuildCartRows(); return; }
                 _cart.Remove(line);
                 RebuildCartRows();
                 return;
@@ -798,8 +799,18 @@ namespace PowerPosWin
         private void RemoveLine(CartLine line)
         {
             if (line == null) return;
+            if (!ConfirmRemoveLine(line)) return;
             _cart.Remove(line);
             RebuildCartRows();
+        }
+
+        private bool ConfirmRemoveLine(CartLine line)
+        {
+            if (line == null) return false;
+            DialogResult result = MessageBox.Show(FindForm(),
+                "Remove \"" + line.Name + "\" from the order?", "Remove item",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            return result == DialogResult.Yes;
         }
 
         private void RebuildCartRows()
