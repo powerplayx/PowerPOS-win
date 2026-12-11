@@ -597,8 +597,8 @@ namespace PowerPosWin
             string note = Note == null ? "" : Note.Trim();
             if (note.Length > 0)
             {
-                using (Font titleFont = Theme.Bold(16f))
-                using (Font noteFont = Theme.Bold(13f))
+                Font titleFont = Theme.Bold(16f);
+                Font noteFont = Theme.Bold(13f);
                 {
                     float titleWidth = g.MeasureString(Title, titleFont).Width;
                     float left = 28 + titleWidth + 12;
