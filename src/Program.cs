@@ -22,6 +22,7 @@ namespace PowerPosWin
             try
             {
                 Repo repo = Bootstrap.Initialize(true);
+                Theme.LoadPreference();
                 while (true)
                 {
                     using (LoginForm login = new LoginForm(repo))

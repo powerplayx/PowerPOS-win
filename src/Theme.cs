@@ -23,32 +23,117 @@ namespace PowerPosWin
     /// <summary>Design tokens and drawing helpers shared by every screen.</summary>
     public static class Theme
     {
-        public static readonly Color Bg = Hex("#F5F3EE");
-        public static readonly Color BgDeep = Hex("#ECE9E1");
-        public static readonly Color Surface = Hex("#FFFFFF");
-        public static readonly Color SurfaceSoft = Hex("#FBFAF7");
-        public static readonly Color SurfaceTint = Hex("#F4F1EA");
-        public static readonly Color Ink = Hex("#17212B");
-        public static readonly Color InkSoft = Hex("#3F4B57");
-        public static readonly Color Muted = Hex("#7A838E");
-        public static readonly Color MutedLight = Hex("#A4ABB4");
-        public static readonly Color Line = Hex("#E7E3DA");
-        public static readonly Color LineStrong = Hex("#D8D3C8");
-        public static readonly Color Brand = Hex("#FF5A2A");
-        public static readonly Color BrandDark = Hex("#E74313");
-        public static readonly Color BrandDeep = Hex("#BB3410");
-        public static readonly Color BrandSoft = Hex("#FFF0E9");
-        public static readonly Color BrandFaint = Hex("#FFF8F4");
-        public static readonly Color Navy = Hex("#101A25");
-        public static readonly Color NavySoft = Hex("#172533");
-        public static readonly Color Green = Hex("#12856F");
-        public static readonly Color GreenSoft = Hex("#E7F6F1");
-        public static readonly Color Amber = Hex("#B97808");
-        public static readonly Color AmberSoft = Hex("#FDF5E2");
-        public static readonly Color Red = Hex("#C73F44");
-        public static readonly Color RedSoft = Hex("#FDEEEF");
-        public static readonly Color Blue = Hex("#2D62B7");
-        public static readonly Color BlueSoft = Hex("#EDF3FD");
+        public static Color Bg = Hex("#F5F3EE");
+        public static Color BgDeep = Hex("#ECE9E1");
+        public static Color Surface = Hex("#FFFFFF");
+        public static Color SurfaceSoft = Hex("#FBFAF7");
+        public static Color SurfaceTint = Hex("#F4F1EA");
+        public static Color Ink = Hex("#17212B");
+        public static Color InkSoft = Hex("#3F4B57");
+        public static Color Muted = Hex("#7A838E");
+        public static Color MutedLight = Hex("#A4ABB4");
+        public static Color Line = Hex("#E7E3DA");
+        public static Color LineStrong = Hex("#D8D3C8");
+        public static Color Brand = Hex("#FF5A2A");
+        public static Color BrandDark = Hex("#E74313");
+        public static Color BrandDeep = Hex("#BB3410");
+        public static Color BrandSoft = Hex("#FFF0E9");
+        public static Color BrandFaint = Hex("#FFF8F4");
+        public static Color Navy = Hex("#101A25");
+        public static Color NavySoft = Hex("#172533");
+        public static Color Green = Hex("#12856F");
+        public static Color GreenSoft = Hex("#E7F6F1");
+        public static Color Amber = Hex("#B97808");
+        public static Color AmberSoft = Hex("#FDF5E2");
+        public static Color Red = Hex("#C73F44");
+        public static Color RedSoft = Hex("#FDEEEF");
+        public static Color Blue = Hex("#2D62B7");
+        public static Color BlueSoft = Hex("#EDF3FD");
+
+        public static bool IsDark { get; private set; }
+
+        public static void Apply(bool dark)
+        {
+            IsDark = dark;
+            if (dark)
+            {
+                Bg = Hex("#0D131B");
+                BgDeep = Hex("#080D13");
+                Surface = Hex("#18212C");
+                SurfaceSoft = Hex("#1F2B38");
+                SurfaceTint = Hex("#243140");
+                Ink = Hex("#F2F6FA");
+                InkSoft = Hex("#C3CDD8");
+                Muted = Hex("#8B98A8");
+                MutedLight = Hex("#6F7D8D");
+                Line = Hex("#2A3746");
+                LineStrong = Hex("#3A4A5E");
+                Brand = Hex("#FF6A3D");
+                BrandDark = Hex("#FF8966");
+                BrandDeep = Hex("#FFB199");
+                BrandSoft = Hex("#2B1A15");
+                BrandFaint = Hex("#211511");
+                Navy = Hex("#0C141D");
+                NavySoft = Hex("#162431");
+                Green = Hex("#37C7A4");
+                GreenSoft = Hex("#163229");
+                Amber = Hex("#F1B75E");
+                AmberSoft = Hex("#342A17");
+                Red = Hex("#FF6E76");
+                RedSoft = Hex("#3A1C20");
+                Blue = Hex("#6BA6FF");
+                BlueSoft = Hex("#182B45");
+            }
+            else
+            {
+                Bg = Hex("#F5F3EE");
+                BgDeep = Hex("#ECE9E1");
+                Surface = Hex("#FFFFFF");
+                SurfaceSoft = Hex("#FBFAF7");
+                SurfaceTint = Hex("#F4F1EA");
+                Ink = Hex("#17212B");
+                InkSoft = Hex("#3F4B57");
+                Muted = Hex("#7A838E");
+                MutedLight = Hex("#A4ABB4");
+                Line = Hex("#E7E3DA");
+                LineStrong = Hex("#D8D3C8");
+                Brand = Hex("#FF5A2A");
+                BrandDark = Hex("#E74313");
+                BrandDeep = Hex("#BB3410");
+                BrandSoft = Hex("#FFF0E9");
+                BrandFaint = Hex("#FFF8F4");
+                Navy = Hex("#101A25");
+                NavySoft = Hex("#172533");
+                Green = Hex("#12856F");
+                GreenSoft = Hex("#E7F6F1");
+                Amber = Hex("#B97808");
+                AmberSoft = Hex("#FDF5E2");
+                Red = Hex("#C73F44");
+                RedSoft = Hex("#FDEEEF");
+                Blue = Hex("#2D62B7");
+                BlueSoft = Hex("#EDF3FD");
+            }
+        }
+
+        public static void LoadPreference()
+        {
+            try
+            {
+                string path = Path.Combine(AppEnv.DataDir, "theme.txt");
+                Apply(File.Exists(path) && File.ReadAllText(path).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception) { Apply(false); }
+        }
+
+        public static void SavePreference(bool dark)
+        {
+            try
+            {
+                AppEnv.Initialize();
+                File.WriteAllText(Path.Combine(AppEnv.DataDir, "theme.txt"), dark ? "dark" : "light");
+            }
+            catch (Exception) { }
+        }
 
         private static readonly Dictionary<string, Font> FontCache = new Dictionary<string, Font>();
         private static readonly object FontGate = new object();

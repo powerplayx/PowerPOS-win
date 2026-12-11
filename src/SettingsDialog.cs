@@ -21,6 +21,7 @@ namespace PowerPosWin
         private TextField _service;
         private TextField _quota;
         private ToggleSwitch _negative;
+        private ToggleSwitch _darkTheme;
         private PictureBox _logoPreview;
         private FlatButton _uploadLogo;
         private FlatButton _removeLogo;
@@ -29,7 +30,7 @@ namespace PowerPosWin
         public Shop Shop { get { return _working; } }
 
         public SettingsDialog(Repo repo, Shop shop, User user)
-            : base("Shop settings", "Profile, receipt text, charges and stock", 650, 880)
+            : base("Shop settings", "Profile, receipt text, charges and stock", 650, 920)
         {
             ConfirmOnCancel = true;
             CancelConfirmMessage = "Discard unsaved shop settings?";
@@ -93,6 +94,14 @@ namespace PowerPosWin
             Label negativeLabel = MakeLabel("Allow selling items with zero or negative stock", 9f, Theme.InkSoft, false);
             Body.Controls.Add(negativeLabel);
             negativeLabel.Name = "negativeLabel";
+
+            _darkTheme = new ToggleSwitch();
+            _darkTheme.Checked = Theme.IsDark;
+            _darkTheme.Name = "darkTheme";
+            Body.Controls.Add(_darkTheme);
+            Label themeLabel = MakeLabel("Dark theme (restart to apply)", 9f, Theme.InkSoft, false);
+            themeLabel.Name = "themeLabel";
+            Body.Controls.Add(themeLabel);
 
             Label logoLabel = MakeLabel("Shop logo", 8.8f, Theme.Muted, false);
             Body.Controls.Add(logoLabel);
@@ -260,6 +269,10 @@ namespace PowerPosWin
             labelAt("negativeLabel", left + 56, row - 2, width - 56, 30);
             row += 38;
 
+            _darkTheme.SetBounds(left, row + 2, 44, 24);
+            labelAt("themeLabel", left + 56, row - 2, width - 56, 30);
+            row += 38;
+
             labelAt("logoLabel", left, row, 220);
             row += 20;
             _logoPreview.SetBounds(left, row, 64, 64);
@@ -341,12 +354,26 @@ namespace PowerPosWin
             _working.ServiceChargePercent = service;
             _working.DailyBillQuota = quota;
             _working.AllowNegativeStock = _negative.Checked;
+            bool themeChanged = _darkTheme.Checked != Theme.IsDark;
             try
             {
                 _repo.SaveShop(_working);
+                Theme.SavePreference(_darkTheme.Checked);
                 _error.Text = "";
+                bool restart = false;
+                if (themeChanged)
+                {
+                    restart = MessageBox.Show(this, "Restart PowerPOS to apply the new theme?",
+                        "Theme changed", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                        MessageBoxDefaultButton.Button1) == DialogResult.Yes;
+                }
                 DialogResult = DialogResult.OK;
                 Close();
+                if (restart)
+                {
+                    Application.Restart();
+                    Application.Exit();
+                }
             }
             catch (DataException exception)
             {
