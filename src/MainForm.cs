@@ -598,22 +598,22 @@ namespace PowerPosWin
             if (note.Length > 0)
             {
                 using (Font titleFont = Theme.Bold(16f))
-                using (Font noteFont = Theme.Bold(8.5f))
+                using (Font noteFont = Theme.Bold(13f))
                 {
                     float titleWidth = g.MeasureString(Title, titleFont).Width;
                     float left = 28 + titleWidth + 12;
                     float maxRight = Width - 530;
-                    if (left < maxRight - 80)
+                    if (left < maxRight - 100)
                     {
-                        string shown = note.Length > 46 ? note.Substring(0, 43) + "..." : note;
-                        float width = Math.Min(maxRight - left, g.MeasureString(shown, noteFont).Width + 22);
-                        RectangleF pill = new RectangleF(left, 29, width, 28);
-                        using (GraphicsPath path = Theme.RoundRect(pill, 14f))
+                        string shown = note.Length > 32 ? note.Substring(0, 29) + "..." : note;
+                        float width = Math.Min(Math.Min(330f, maxRight - left), g.MeasureString(shown, noteFont).Width + 26);
+                        RectangleF pill = new RectangleF(left, 23, width, 40);
+                        using (GraphicsPath path = Theme.RoundRect(pill, 20f))
                         {
                             using (SolidBrush brush = new SolidBrush(Theme.BrandSoft)) g.FillPath(brush, path);
                             using (Pen pen = new Pen(Theme.BrandSoft, 1f)) g.DrawPath(pen, path);
                         }
-                        Theme.Text(g, shown, noteFont, Theme.BrandDeep, new RectangleF(left + 11, 29, width - 22, 28), StringAlignment.Near, StringAlignment.Center, false, true);
+                        Theme.Text(g, shown, noteFont, Theme.BrandDeep, new RectangleF(left + 13, 23, width - 26, 40), StringAlignment.Near, StringAlignment.Center, false, true);
                     }
                 }
             }

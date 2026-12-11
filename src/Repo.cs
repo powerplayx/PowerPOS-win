@@ -900,6 +900,15 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
             return report;
         }
 
+        public long NextBillNumber(long shopId)
+        {
+            string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            long sequence = _db.ScalarLong(
+                "SELECT COALESCE(last_number, 0) + 1 FROM sale_counters WHERE shop_id = ? AND sale_date = ?",
+                shopId, today);
+            return sequence <= 0 ? 1 : sequence;
+        }
+
         public DayStats GetDayStats(long shopId)
         {
             string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

@@ -771,8 +771,12 @@ namespace PowerPosWin
                 line.OrderedAt = DateTime.Now;
                 _cart.Add(line);
             }
-            _cartNote = "";
+            if (_cartNote.Trim().Length == 0)
+            {
+                _cartNote = "Bill #" + _repo.NextBillNumber(_shop.Id).ToString();
+            }
             RebuildCartRows();
+            if (DataChanged != null) DataChanged(this, EventArgs.Empty);
             _search.Text = "";
             _search.Focus();
         }
@@ -1073,7 +1077,8 @@ namespace PowerPosWin
             }
             _cart.Clear();
             _cart.AddRange(lines);
-            _cartNote = bill.Note == null ? "" : bill.Note;
+            _cartNote = bill.Note == null ? "" : bill.Note.Trim();
+            if (_cartNote.Length == 0) _cartNote = "Bill #" + _repo.NextBillNumber(_shop.Id).ToString();
             _discount = bill.Discount;
             _discountField.Text = bill.Discount > 0d ? Money.Value(bill.Discount) : "";
             RebuildCartRows();
