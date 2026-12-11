@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+
+namespace PowerPosWin
+{
+    internal static class SelfTest
+    {
+        private static int _checks;
+        private static int _failures;
+
+        private static void Check(string label, bool condition, string detail)
+        {
+            _checks++;
+            if (condition)
+            {
+                Console.WriteLine("  OK   " + label);
+            }
+            else
+            {
+                _failures++;
+                Console.WriteLine("  FAIL " + label + (string.IsNullOrEmpty(detail) ? "" : "  -> " + detail));
+            }
+        }
+
+        private static int Main(string[] args)
+        {
+            Console.WriteLine("PowerPOS win - data layer self-test");
+            TestParser();
+            TestTotals();
+            TestDatabase();
+            Console.WriteLine();
+            Console.WriteLine(_checks + " checks, " + _failures + " failure(s).");
+            return _failures == 0 ? 0 : 1;
+        }
+
+        private static void TestParser()
+        {
+            Console.WriteLine("Filename parser");
+            ParsedImage valid = ImageParser.Parse("885100100001_Pad Thai_24_plate_89.00_95.00_105.00.jpg");
+            Check("valid filename parses", valid.Ok, valid.Error);
+            Check("barcode", valid.Barcode == "885100100001", valid.Barcode);
+            Check("description", valid.Description == "Pad Thai", valid.Description);
+            Check("quantity", valid.Qty == 24d, valid.Qty.ToString());
+            Check("unit", valid.Unit == "plate", valid.Unit);
+            Check("prices", valid.Price1 == 89d && valid.Price2 == 95d && valid.Price3 == 105d, "");
+
+            Check("underscore in description rejected", !ImageParser.Parse("123_Test_Product_Deluxe_5_pcs_10_20_30.jpg").Ok, "");
+            ParsedImage upper = ImageParser.Parse("ABC-1_Coffee 2.5_5_pcs_10_20_30.JPEG");
+            Check("uppercase JPEG accepted", upper.Ok && upper.Description == "Coffee 2.5", upper.Error);
+            ParsedImage dec = ImageParser.Parse("ABC-1_Coffee 2.5_2.5_kg_100.50_110_120.jpg");
+            Check("decimal qty and prices", dec.Ok && dec.Qty == 2.5d && dec.Price1 == 100.5d, dec.Error);
+            ParsedImage neg = ImageParser.Parse("123_Test Item_-5_pcs_10_20_30.jpg");
+            Check("negative qty accepted", neg.Ok && neg.Qty == -5d, neg.Error);
+            ParsedImage blank = ImageParser.Parse("123_Test Item_5__10_20_30.jpg");
+            Check("blank unit accepted", blank.Ok && blank.Unit == "", blank.Error);
+            ParsedImage noUnit = ImageParser.Parse("123_Test Item_5_10_20_30.jpg");
+            Check("omitted unit accepted", noUnit.Ok && noUnit.Unit == "" && noUnit.Qty == 5d, noUnit.Error);
+            ParsedImage single = ImageParser.Parse("123_Test_5_10_20_30.jpg");
+            Check("six field filename accepted", single.Ok && single.Unit == "" && single.Description == "Test", single.Error);
+            ParsedImage numeric = ImageParser.Parse("123_Test 2024_5_10_20_30.jpg");
+            Check("numeric words preserved", numeric.Ok && numeric.Description == "Test 2024" && numeric.Qty == 5d, numeric.Error);
+
+            string[] rejected = new string[]
+            {
+                "photo.png", "only_two_parts.jpg", "123_Test_5_pcs_10_20.jpg",
+                "123_Test_5_pcs_10_abc_30.jpg", "123_Bad_5_pcs_10_20_30.png",
+                "123_Test_Product_5_pcs_10_20_30.jpg", "123_Test_5_pcs_10_20_30.txt"
+            };
+            foreach (string name in rejected) Check("rejects " + name, !ImageParser.Parse(name).Ok, "");
+            Check("canonical name", ImageParser.CanonicalFilename("Pad Thai") == "Pad Thai.jpg", ImageParser.CanonicalFilename("Pad Thai"));
+        }
+
+        private static void TestTotals()
+        {
+            Console.WriteLine("Totals");
+            OrderTotals totals = CartMath.Compute(100d, 10d, 10d, 7d);
+            Check("subtotal", totals.Subtotal == 100d, totals.Subtotal.ToString());
+            Check("discount", totals.Discount == 10d, totals.Discount.ToString());
+            Check("service 9.00", totals.ServiceCharge == 9d, totals.ServiceCharge.ToString());
+            Check("vat 6.93", totals.VatAmount == 6.93d, totals.VatAmount.ToString());
+            Check("total 105.93", totals.Total == 105.93d, totals.Total.ToString());
+            Check("discount capped at subtotal", CartMath.Compute(50d, 80d, 0d, 0d).Discount == 50d, "");
+            Check("money format", Money.Format(1234.5d, "฿") == "฿1,234.50", Money.Format(1234.5d, "฿"));
+            Check("qty format whole", Quantity.Format(24d) == "24", Quantity.Format(24d));
+            Check("qty format decimal", Quantity.Format(2.5d) == "2.5", Quantity.Format(2.5d));
+        }
+
+        private static void TestDatabase()
+        {
+            Console.WriteLine("Database, hold and checkout");
+            string dataDir = Path.Combine(Path.GetTempPath(), "powerpos-selftest-" + Guid.NewGuid().ToString("N"));
+            Environment.SetEnvironmentVariable("POWERPOS_DATA_DIR", dataDir);
+            try
+            {
+                Repo repo = Bootstrap.Initialize(false);
+                Check("database created", File.Exists(AppEnv.DbPath), AppEnv.DbPath);
+                Check("engine version", repo.Database.EngineVersion.Length > 0, repo.Database.EngineVersion);
+
+                User admin = repo.Authenticate("admin", "admin123");
+                Check("admin login", admin != null && admin.IsAdmin, "");
+                Check("wrong password rejected", repo.Authenticate("admin", "nope") == null, "");
+
+                Shop shop = repo.GetShop();
+                Check("shop exists", shop != null && shop.Id > 0, "");
+                Check("default vat", shop.VatPercent == 7d, shop.VatPercent.ToString());
+
+                Category category = repo.EnsureCategory(shop.Id, "Noodles", "#12856F");
+                Check("category created", category.Id > 0, "");
+                Check("category slug", category.Slug == "noodles", category.Slug);
+
+                string photo = Path.Combine(dataDir, "885100100001_Pad Thai_24_plate_89.00_95.00_105.00.jpg");
+                using (Bitmap bitmap = new Bitmap(320, 240))
+                {
+                    using (Graphics graphics = Graphics.FromImage(bitmap)) graphics.Clear(Color.FromArgb(220, 120, 70));
+                    bitmap.Save(photo, ImageFormat.Jpeg);
+                }
+                ImportOutcome outcome = repo.ImportPhoto(shop, category, photo, true, admin.Id);
+                Check("photo imported", outcome.Ok, outcome.Message);
+                List<Product> products = repo.GetProducts(shop.Id);
+                Check("one product", products.Count == 1, products.Count.ToString());
+                Check("product fields", products[0].Description == "Pad Thai" && products[0].Qty == 24d && products[0].Price1 == 89d, "");
+                Check("product image copied", File.Exists(AppEnv.ResolveImage(products[0].ImagePath)), products[0].ImagePath);
+
+                Product product = products[0];
+                List<CartLine> lines = new List<CartLine>();
+                CartLine line = new CartLine();
+                line.LineId = "line-1";
+                line.ProductId = product.Id;
+                line.Name = product.Description;
+                line.Price = product.Price1;
+                line.Qty = 2d;
+                line.Stock = product.Qty;
+                lines.Add(line);
+
+                PendingBill held = repo.HoldBill(shop.Id, admin.Id, 1, lines, 10d, "  Table 5 - John  ", DateTime.Now);
+                Check("bill held", held.Id > 0, "");
+                Check("hold note trimmed", held.Note == "Table 5 - John", held.Note);
+                Check("pending count", repo.CountPending(shop.Id) == 1, "");
+                List<PendingBill> pending = repo.GetPendingBills(shop.Id);
+                Check("pending list payload", pending.Count == 1 && pending[0].Items.Count == 1 && pending[0].Discount == 10d, "");
+                Check("pending total net of discount", pending[0].Total == 168d, pending[0].Total.ToString());
+
+                PendingBill resumed = repo.TakePendingBill(shop.Id, held.Id);
+                Check("bill resumed", resumed != null && resumed.Items.Count == 1, "");
+                Check("pending cleared after resume", repo.CountPending(shop.Id) == 0, "");
+
+                SaleRequest request = new SaleRequest();
+                request.ShopId = shop.Id;
+                request.UserId = admin.Id;
+                request.PriceTier = 1;
+                request.Items = lines;
+                request.Discount = 10d;
+                request.Paid = 200d;
+                request.PaymentMethod = "cash";
+                request.Note = "Table 5";
+                SaleResult sale = repo.Checkout(request, shop);
+                Check("sale receipt number", sale.ReceiptNo.StartsWith("POWERPOS-"), sale.ReceiptNo);
+                Check("sale total", sale.Total == 179.76d, sale.Total.ToString());
+                Check("sale change", sale.Change == 20.24d, sale.Change.ToString());
+                Check("stock decremented", repo.GetProduct(product.Id).Qty == 22d, repo.GetProduct(product.Id).Qty.ToString());
+                Check("sale item stored", sale.LineNames.Count == 1 && sale.LineNames[0] == "Pad Thai", "");
+
+                bool insufficient = false;
+                try
+                {
+                    SaleRequest bad = new SaleRequest();
+                    bad.ShopId = shop.Id;
+                    bad.UserId = admin.Id;
+                    bad.Items = lines;
+                    bad.Paid = 10d;
+                    repo.Checkout(bad, shop);
+                }
+                catch (DataException) { insufficient = true; }
+                Check("insufficient cash rejected", insufficient, "");
+
+                bool overstock = false;
+                try
+                {
+                    List<CartLine> tooMany = new List<CartLine>();
+                    CartLine big = new CartLine();
+                    big.ProductId = product.Id;
+                    big.Qty = 999d;
+                    tooMany.Add(big);
+                    SaleRequest bad2 = new SaleRequest();
+                    bad2.ShopId = shop.Id;
+                    bad2.UserId = admin.Id;
+                    bad2.Items = tooMany;
+                    bad2.Paid = 100000d;
+                    repo.Checkout(bad2, shop);
+                }
+                catch (DataException) { overstock = true; }
+                Check("over-stock rejected", overstock, "");
+
+                DayStats stats = repo.GetDayStats(shop.Id);
+                Check("day stats", stats.BillCount == 1 && stats.Revenue == 179.76d, stats.Revenue.ToString());
+                Check("recent sales", repo.GetRecentSales(shop.Id, 5).Count == 1, "");
+
+                string productImage = AppEnv.ResolveImage(product.ImagePath);
+                CategoryDeleteResult categoryDelete = repo.DeleteCategory(shop.Id, category.Id);
+                Check("category deletion removed product", categoryDelete.ProductsDeleted == 1, categoryDelete.ProductsDeleted.ToString());
+                Check("category deletion removed photo", categoryDelete.ImagesDeleted == 1 && !File.Exists(productImage), productImage);
+                Check("deleted product is inactive", !repo.GetProduct(product.Id).Active, "");
+                Check("deleted product hidden from register", repo.GetProducts(shop.Id).Count == 0, "");
+                Check("category no longer listed", repo.GetCategories(shop.Id).Count == 0, "");
+                Check("sales history survives category deletion", repo.GetRecentSales(shop.Id, 5).Count == 1, "");
+            }
+            finally
+            {
+                try { Directory.Delete(dataDir, true); } catch (Exception) { }
+            }
+        }
+    }
+}

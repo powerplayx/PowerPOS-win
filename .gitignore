@@ -1,0 +1,9 @@
+﻿build/
+dist/
+shots/*
+!shots/ui-02-cart.png
+uitestdata/
+*.msi
+*.zip
+*.wixpdb
+*.log
