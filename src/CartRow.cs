@@ -16,6 +16,7 @@ namespace PowerPosWin
         public CartLine Line;
         public string CurrencySymbol = "฿";
         public bool CanDeleteLocked = true;
+        public bool CanDelete = true;
         public Image Photo;
         public event EventHandler RemoveRequested;
         public event EventHandler<QuantityEventArgs> QuantityChanged;
@@ -103,7 +104,7 @@ namespace PowerPosWin
         {
             bool minus = _minusRect.Contains(e.Location) && Line != null && !Line.Locked;
             bool plus = _plusRect.Contains(e.Location) && Line != null && !Line.Locked;
-            bool remove = _removeRect.Contains(e.Location);
+            bool remove = CanDelete && _removeRect.Contains(e.Location);
             if (minus != _hoverMinus || plus != _hoverPlus || remove != _hoverRemove)
             {
                 _hoverMinus = minus;
@@ -118,7 +119,7 @@ namespace PowerPosWin
         protected override void OnMouseDown(MouseEventArgs e)
         {
             if (Line == null) return;
-            if (_removeRect.Contains(e.Location))
+            if (CanDelete && _removeRect.Contains(e.Location))
             {
                 if (!Line.Locked || CanDeleteLocked)
                 {
@@ -210,7 +211,7 @@ namespace PowerPosWin
             {
                 using (SolidBrush brush = new SolidBrush(Theme.RedSoft)) g.FillEllipse(brush, _removeRect.X, _removeRect.Y, 22, 22);
             }
-            if (!Line.Locked || CanDeleteLocked)
+            if (CanDelete && (!Line.Locked || CanDeleteLocked))
             {
                 Theme.DrawIcon(g, IconKind.Close, new RectangleF(_removeRect.X + 4, _removeRect.Y + 4, 14, 14), _hoverRemove ? Theme.Red : Theme.Muted, 1.6f);
             }

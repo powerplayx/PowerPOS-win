@@ -464,7 +464,7 @@ namespace PowerPosWin
             _cartHead.SetBounds(0, 0, _cartPanel.Width, headHeight);
             _pendingBtn.Location = new Point(_cartPanel.Width - 20 - _pendingBtn.Width, 21);
             _clearBtn.Location = new Point(_cartPanel.Width - 20 - _pendingBtn.Width - 40, 22);
-            _clearBtn.Visible = _cart.Count > 0;
+            _clearBtn.Visible = _user.CanManage && _cart.Count > 0;
 
             int noteHeight = 0;
             bool hasNote = _cartNote.Trim().Length > 0;
@@ -781,6 +781,12 @@ namespace PowerPosWin
             if (line == null || line.Locked) return;
             if (quantity <= 0d)
             {
+                if (!_user.CanManage)
+                {
+                    Notify("Only an Administrator or Manager can remove items.", ToastKind.Error);
+                    RebuildCartRows();
+                    return;
+                }
                 if (!ConfirmRemoveLine(line)) { RebuildCartRows(); return; }
                 _cart.Remove(line);
                 RebuildCartRows();
@@ -799,6 +805,11 @@ namespace PowerPosWin
         private void RemoveLine(CartLine line)
         {
             if (line == null) return;
+            if (!_user.CanManage)
+            {
+                Notify("Only an Administrator or Manager can remove items.", ToastKind.Error);
+                return;
+            }
             if (!ConfirmRemoveLine(line)) return;
             _cart.Remove(line);
             RebuildCartRows();
@@ -831,13 +842,14 @@ namespace PowerPosWin
                 row.Photo = PhotoFor(_productMap.ContainsKey(line.ProductId) ? _productMap[line.ProductId] : null);
                 row.RemoveRequested += delegate(object sender, EventArgs e) { RemoveLine(((CartRow)sender).Line); };
                 row.QuantityChanged += delegate(object sender, QuantityEventArgs e) { ChangeQuantity(((CartRow)sender).Line, e.Quantity); };
+                row.CanDelete = _user.CanManage;
                 _cartScroll.Controls.Add(row);
                 _rows.Add(row);
                 row.Sync();
             }
             LayoutCart();
             UpdateTotals();
-            _clearBtn.Visible = _cart.Count > 0;
+            _clearBtn.Visible = _user.CanManage && _cart.Count > 0;
             _cartEmpty.Visible = _cart.Count == 0;
             if (_cartEmpty.Visible) _cartEmpty.BringToFront();
             _cartHead.Invalidate();
@@ -880,6 +892,11 @@ namespace PowerPosWin
         private void ClearCart(bool confirm)
         {
             if (_cart.Count == 0) return;
+            if (!_user.CanManage)
+            {
+                Notify("Only an Administrator or Manager can clear the order.", ToastKind.Error);
+                return;
+            }
             if (confirm)
             {
                 DialogResult result = MessageBox.Show(FindForm(), "Clear the current order?", "PowerPOS win",
