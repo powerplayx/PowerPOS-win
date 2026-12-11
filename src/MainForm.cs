@@ -591,8 +591,8 @@ namespace PowerPosWin
             using (SolidBrush brush = new SolidBrush(Theme.Surface)) g.FillRectangle(brush, ClientRectangle);
             using (Pen pen = new Pen(Theme.Line, 1f)) g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
 
-            Theme.Text(g, Eyebrow.ToUpperInvariant(), Theme.Bold(7.8f), Theme.Muted, new RectangleF(28, 12, Width - 560, 16), StringAlignment.Near, StringAlignment.Center, false, true);
-            Theme.Text(g, Title, Theme.Bold(16f), Theme.Ink, new RectangleF(28, 28, Width - 560, 30), StringAlignment.Near, StringAlignment.Center, false, true);
+            Theme.Text(g, Eyebrow.ToUpperInvariant(), Theme.Bold(7.8f), Theme.Muted, new RectangleF(28, 12, Math.Max(20f, Width - 560f), 16), StringAlignment.Near, StringAlignment.Center, false, true);
+            Theme.Text(g, Title, Theme.Bold(16f), Theme.Ink, new RectangleF(28, 28, Math.Max(20f, Width - 560f), 30), StringAlignment.Near, StringAlignment.Center, false, true);
 
             string note = Note == null ? "" : Note.Trim();
             if (note.Length > 0)
@@ -603,7 +603,7 @@ namespace PowerPosWin
                     float titleWidth = g.MeasureString(Title, titleFont).Width;
                     float left = 28 + titleWidth + 12;
                     float maxRight = Width - 530;
-                    if (left < maxRight - 100)
+                    if (maxRight > left + 100)
                     {
                         string shown = note.Length > 32 ? note.Substring(0, 29) + "..." : note;
                         float width = Math.Min(Math.Min(330f, maxRight - left), g.MeasureString(shown, noteFont).Width + 26);

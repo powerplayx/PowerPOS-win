@@ -300,6 +300,10 @@ namespace PowerPosWin
         public static void Text(Graphics g, string text, Font font, Color color, RectangleF rect,
             StringAlignment align, StringAlignment line, bool wrap, bool ellipsis)
         {
+            if (g == null || font == null) return;
+            if (rect.Width <= 0.5f || rect.Height <= 0.5f) return;
+            if (float.IsNaN(rect.X) || float.IsNaN(rect.Y) || float.IsNaN(rect.Width) || float.IsNaN(rect.Height)) return;
+            if (float.IsInfinity(rect.Width) || float.IsInfinity(rect.Height)) return;
             using (StringFormat format = new StringFormat())
             {
                 format.Alignment = align;

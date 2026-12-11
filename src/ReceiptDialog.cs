@@ -135,6 +135,7 @@ namespace PowerPosWin
 
             protected override void OnPaint(PaintEventArgs e)
             {
+                if (Width < 40 || Height < 40) return;
                 Graphics g = e.Graphics;
                 Theme.SetQuality(g);
                 e.Graphics.Clear(Theme.BgDeep);
