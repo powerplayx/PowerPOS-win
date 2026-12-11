@@ -75,6 +75,7 @@ namespace PowerPosWin
         public int PendingCount { get { return _pending.Count; } }
         public Shop Shop { get { return _shop; } }
         public User User { get { return _user; } }
+        public string CartNote { get { return _cartNote == null ? "" : _cartNote; } }
 
         // ------------------------------------------------------------------ UI --
 
@@ -908,6 +909,7 @@ namespace PowerPosWin
             _cartNote = "";
             _discountField.Text = "";
             RebuildCartRows();
+            if (DataChanged != null) DataChanged(this, EventArgs.Empty);
         }
 
         private void CycleTier()
@@ -1071,7 +1073,7 @@ namespace PowerPosWin
             }
             _cart.Clear();
             _cart.AddRange(lines);
-            _cartNote = bill.Note;
+            _cartNote = bill.Note == null ? "" : bill.Note;
             _discount = bill.Discount;
             _discountField.Text = bill.Discount > 0d ? Money.Value(bill.Discount) : "";
             RebuildCartRows();

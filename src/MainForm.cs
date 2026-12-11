@@ -141,6 +141,7 @@ namespace PowerPosWin
             {
                 DayStats stats = _repo.GetDayStats(_shop.Id);
                 _topbar.SetStats(stats);
+                _topbar.Note = _pos.CartNote;
                 _sidebar.SetPending(stats.PendingCount);
                 _topbar.Invalidate();
             }
@@ -552,6 +553,7 @@ namespace PowerPosWin
     {
         public string Title = "";
         public string Eyebrow = "";
+        public string Note = "";
         public string CurrencySymbol = "฿";
         private string _time = "";
         private string _date = "";
@@ -591,6 +593,30 @@ namespace PowerPosWin
 
             Theme.Text(g, Eyebrow.ToUpperInvariant(), Theme.Bold(7.8f), Theme.Muted, new RectangleF(28, 12, Width - 560, 16), StringAlignment.Near, StringAlignment.Center, false, true);
             Theme.Text(g, Title, Theme.Bold(16f), Theme.Ink, new RectangleF(28, 28, Width - 560, 30), StringAlignment.Near, StringAlignment.Center, false, true);
+
+            string note = Note == null ? "" : Note.Trim();
+            if (note.Length > 0)
+            {
+                using (Font titleFont = Theme.Bold(16f))
+                using (Font noteFont = Theme.Bold(8.5f))
+                {
+                    float titleWidth = g.MeasureString(Title, titleFont).Width;
+                    float left = 28 + titleWidth + 12;
+                    float maxRight = Width - 530;
+                    if (left < maxRight - 80)
+                    {
+                        string shown = note.Length > 46 ? note.Substring(0, 43) + "..." : note;
+                        float width = Math.Min(maxRight - left, g.MeasureString(shown, noteFont).Width + 22);
+                        RectangleF pill = new RectangleF(left, 29, width, 28);
+                        using (GraphicsPath path = Theme.RoundRect(pill, 14f))
+                        {
+                            using (SolidBrush brush = new SolidBrush(Theme.BrandSoft)) g.FillPath(brush, path);
+                            using (Pen pen = new Pen(Theme.BrandSoft, 1f)) g.DrawPath(pen, path);
+                        }
+                        Theme.Text(g, shown, noteFont, Theme.BrandDeep, new RectangleF(left + 11, 29, width - 22, 28), StringAlignment.Near, StringAlignment.Center, false, true);
+                    }
+                }
+            }
 
             RectangleF chip = new RectangleF(Width - 510, 16, 262, 44);
             using (GraphicsPath path = Theme.RoundRect(chip, 12f))
