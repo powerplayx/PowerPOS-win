@@ -18,7 +18,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 - **Delete products** — tick products in the product list and press **Delete selected**, or press **Delete** inside the product editor. Deletion keeps sales history but removes the product from the register and deletes its stored photo when not shared.
 - **Reports** — today, 7-day, 30-day or this-month summary with revenue, bills, items, average bill, payment mix, top products, daily totals and low stock. Export the report to CSV.
 - **Categories** — add, rename and recolour categories, or delete one. Deleting a category also permanently deletes every product inside it and their stored product photos to free disk space; sales history is kept.
-- **Cart** — quantity steppers, line totals, discount, service charge and VAT, live totals.
+- **Cart** — type a quantity directly in the cart or use the steppers. Adding the same product again increases the existing line. Locked held-bill quantities stay fixed. Line totals, discount, service charge, VAT and live totals.
 - **Pre-sale bill** — print the current order for the customer before payment from the current-order panel or the Take payment dialog; includes the shop logo, totals and PromptPay QR when configured.
 - **Hold a bill with a short note** — the note is shown on the pending filmstrip and bill list.
 - **Pending bills** — resume (items become locked "ordered" lines) or delete (managers/admins).
@@ -39,7 +39,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 
 ## Install with the MSI (recommended)
 
-`PowerPOS-win-1.0.14.msi` is a standard Windows Installer package. Double-click it and approve the UAC
+`PowerPOS-win-1.0.15.msi` is a standard Windows Installer package. Double-click it and approve the UAC
 prompt; the installer wizard then installs to **`C:\Program Files\PowerPOS`**, creating that folder if
 it does not exist.
 
@@ -57,13 +57,13 @@ cleanest upgrade path.
 Silent deployment from an elevated command prompt:
 
 ```bat
-msiexec /i "PowerPOS-win-1.0.14.msi" /qn
+msiexec /i "PowerPOS-win-1.0.15.msi" /qn
 ```
 
 Uninstall from **Apps & features**, or silently with:
 
 ```bat
-msiexec /x "PowerPOS-win-1.0.14.msi" /qn
+msiexec /x "PowerPOS-win-1.0.15.msi" /qn
 ```
 
 Windows Installer handles the Program Files permissions itself, so there is no custom extraction step
@@ -77,7 +77,7 @@ that can fail after copying files.
 
 ## Run it without installing
 
-Extract `PowerPOS-win-1.0.14.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
+Extract `PowerPOS-win-1.0.15.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
 
 Sign in with one of the demo accounts:
 
@@ -184,7 +184,7 @@ The project compiles with the C# compiler that ships with Windows — no SDK, Nu
 ```powershell
 cd PowerPOS-Win
 powershell -ExecutionPolicy Bypass -File build.ps1        # builds dist\PowerPOS win.exe + assets + seed
-powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.14.msi with WiX
+powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.15.msi with WiX
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test  # also builds tests\SelfTest.exe
 .\tests\SelfTest.exe                                      # 59 data-layer checks
 ```
@@ -227,7 +227,7 @@ Design tokens (colours, radii, typography) are taken from the PHP app's `assets/
 - **Unexpected error** — check `error.log` in the data folder; the app also shows the path.
 - **MSI installation blocked** — approve the UAC prompt (Program Files requires administrator rights).
   If an older **PowerPOS win** entry exists in Apps & features, uninstall it first. For diagnostics:
-  `msiexec /i "PowerPOS-win-1.0.14.msi" /l*v msi.log`.
+  `msiexec /i "PowerPOS-win-1.0.15.msi" /l*v msi.log`.
 - **Receipt prints on the wrong paper** — the receipt is laid out for 80 mm thermal paper;
   set your receipt printer as the Windows default printer before clicking Print.
 - **Forgot the demo password** — the seed accounts are fixed; for a production shop, replace the

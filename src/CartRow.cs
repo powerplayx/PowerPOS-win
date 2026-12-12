@@ -38,12 +38,14 @@ namespace PowerPosWin
             Height = 94;
             Font = Theme.Font(9.5f);
             _qtyBox = new TextBox();
-            _qtyBox.BorderStyle = BorderStyle.None;
+            _qtyBox.BorderStyle = BorderStyle.FixedSingle;
             _qtyBox.TextAlign = HorizontalAlignment.Center;
             _qtyBox.Font = Theme.Bold(9.5f);
-            _qtyBox.BackColor = Theme.Surface;
+            _qtyBox.BackColor = Theme.SurfaceSoft;
             _qtyBox.ForeColor = Theme.Ink;
+            _qtyBox.AccessibleName = "Quantity";
             _qtyBox.KeyDown += QtyBoxKeyDown;
+            _qtyBox.GotFocus += delegate { _qtyBox.SelectAll(); };
             _qtyBox.LostFocus += delegate { CommitQty(); };
             _qtyBox.Visible = false;
             Controls.Add(_qtyBox);
