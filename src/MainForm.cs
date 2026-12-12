@@ -30,6 +30,8 @@ namespace PowerPosWin
         private readonly ToastBanner _toast;
         private readonly Timer _clock;
         private bool _maximized;
+        private bool _sidebarVisible = true;
+        private IconButton _sidebarToggle;
         private Rectangle _restoreBounds;
 
         public bool LogoutRequested { get; private set; }
@@ -65,11 +67,20 @@ namespace PowerPosWin
             _topbar.Title = "Point of Sale";
             _topbar.Eyebrow = _shop.Name;
             _topbar.CurrencySymbol = _shop.CurrencySymbol;
+            _topbar.LeftInset = 62;
             _topbar.MouseDown += TopBarMouseDown;
             _topbar.MouseMove += TopBarMouseMove;
             _topbar.MouseUp += delegate { _dragging = false; };
             _topbar.DoubleClick += delegate { ToggleMaximize(); };
             Controls.Add(_topbar);
+
+            _sidebarToggle = new IconButton();
+            _sidebarToggle.Icon = IconKind.ChevronLeft;
+            _sidebarToggle.Size = new Size(34, 34);
+            _sidebarToggle.IconColor = Theme.Muted;
+            _sidebarToggle.Click += delegate { ToggleSidebar(); };
+            _sidebarToggle.Name = "sidebarToggle";
+            _topbar.Controls.Add(_sidebarToggle);
 
             IconButton close = new IconButton();
             close.Icon = IconKind.Close;
@@ -115,17 +126,30 @@ namespace PowerPosWin
         private void LayoutChrome()
         {
             if (_sidebar == null) return;
-            int sidebarWidth = 236;
+            int sidebarWidth = _sidebarVisible ? 236 : 0;
             int topHeight = 76;
-            _sidebar.SetBounds(0, 0, sidebarWidth, ClientSize.Height);
+            _sidebar.Visible = _sidebarVisible;
+            _sidebar.SetBounds(0, 0, 236, ClientSize.Height);
             _topbar.SetBounds(sidebarWidth, 0, ClientSize.Width - sidebarWidth, topHeight);
             _pos.SetBounds(sidebarWidth, topHeight, ClientSize.Width - sidebarWidth, ClientSize.Height - topHeight);
+            if (_sidebarToggle != null) _sidebarToggle.Location = new Point(16, 20);
             foreach (Control control in _topbar.Controls)
             {
                 if (control.Name == "windowClose") control.Location = new Point(_topbar.Width - 44, 20);
                 if (control.Name == "windowMinimize") control.Location = new Point(_topbar.Width - 82, 20);
             }
             if (_toast != null) _toast.BringToFront();
+        }
+
+        private void ToggleSidebar()
+        {
+            _sidebarVisible = !_sidebarVisible;
+            if (_sidebarToggle != null)
+            {
+                _sidebarToggle.Icon = _sidebarVisible ? IconKind.ChevronLeft : IconKind.ChevronRight;
+                _sidebarToggle.Invalidate();
+            }
+            LayoutChrome();
         }
 
         private void Tick()
@@ -554,6 +578,7 @@ namespace PowerPosWin
         public string Title = "";
         public string Eyebrow = "";
         public string Note = "";
+        public int LeftInset = 28;
         public string CurrencySymbol = "฿";
         private string _time = "";
         private string _date = "";
@@ -591,8 +616,8 @@ namespace PowerPosWin
             using (SolidBrush brush = new SolidBrush(Theme.Surface)) g.FillRectangle(brush, ClientRectangle);
             using (Pen pen = new Pen(Theme.Line, 1f)) g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
 
-            Theme.Text(g, Eyebrow.ToUpperInvariant(), Theme.Bold(7.8f), Theme.Muted, new RectangleF(28, 12, Math.Max(20f, Width - 560f), 16), StringAlignment.Near, StringAlignment.Center, false, true);
-            Theme.Text(g, Title, Theme.Bold(16f), Theme.Ink, new RectangleF(28, 28, Math.Max(20f, Width - 560f), 30), StringAlignment.Near, StringAlignment.Center, false, true);
+            Theme.Text(g, Eyebrow.ToUpperInvariant(), Theme.Bold(7.8f), Theme.Muted, new RectangleF(LeftInset, 12, Math.Max(20f, Width - 600f), 16), StringAlignment.Near, StringAlignment.Center, false, true);
+            Theme.Text(g, Title, Theme.Bold(16f), Theme.Ink, new RectangleF(LeftInset, 28, Math.Max(20f, Width - 600f), 30), StringAlignment.Near, StringAlignment.Center, false, true);
 
             string note = Note == null ? "" : Note.Trim();
             if (note.Length > 0)
@@ -601,7 +626,7 @@ namespace PowerPosWin
                 Font noteFont = Theme.Bold(13f);
                 {
                     float titleWidth = g.MeasureString(Title, titleFont).Width;
-                    float left = 28 + titleWidth + 12;
+                    float left = LeftInset + titleWidth + 12;
                     float maxRight = Width - 530;
                     if (maxRight > left + 100)
                     {
