@@ -231,7 +231,7 @@ namespace PowerPosWin
 
             _printBillBtn = new FlatButton();
             _printBillBtn.Text = "Print bill";
-            _printBillBtn.Variant = ButtonVariant.Soft;
+            _printBillBtn.Variant = ButtonVariant.Purple;
             _printBillBtn.Icon = IconKind.Printer;
             _printBillBtn.IconSize = 14;
             _printBillBtn.Font = Theme.Bold(8.5f);
@@ -241,7 +241,7 @@ namespace PowerPosWin
 
             _holdBtn = new FlatButton();
             _holdBtn.Text = "Hold";
-            _holdBtn.Variant = ButtonVariant.Outline;
+            _holdBtn.Variant = ButtonVariant.Blue;
             _holdBtn.Icon = IconKind.Clock;
             _holdBtn.IconSize = 16;
             _holdBtn.Font = Theme.Bold(9.5f);

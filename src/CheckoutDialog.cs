@@ -176,10 +176,10 @@ namespace PowerPosWin
             _error.TextAlign = ContentAlignment.MiddleLeft;
             Body.Controls.Add(_error);
 
-            AddFooterButton("Cancel", ButtonVariant.Outline, 110, delegate { CancelSale(); }, null);
-            AddFooterButton("Order more", ButtonVariant.Outline, 116, delegate { OrderMore(); }, IconKind.Plus);
-            AddFooterButton("Print bill", ButtonVariant.Outline, 126, delegate { PrintPreSaleBill(); }, IconKind.Printer);
-            AddFooterButton("Complete sale", ButtonVariant.Primary, 172, delegate { Complete(); }, IconKind.Check);
+            AddFooterButton("Cancel", ButtonVariant.Danger, 110, delegate { CancelSale(); }, null);
+            AddFooterButton("Order more", ButtonVariant.Blue, 116, delegate { OrderMore(); }, IconKind.Plus);
+            AddFooterButton("Print bill", ButtonVariant.Purple, 126, delegate { PrintPreSaleBill(); }, IconKind.Printer);
+            AddFooterButton("Complete sale", ButtonVariant.SuccessSoft, 172, delegate { Complete(); }, IconKind.Check);
 
             Body.Resize += delegate { LayoutBody(); };
             SelectMethod("cash");

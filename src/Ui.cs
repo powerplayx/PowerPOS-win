@@ -109,6 +109,21 @@ namespace PowerPosWin
                     text = _pressed || _hover ? Color.White : Theme.Red;
                     border = Color.Transparent;
                     break;
+                case ButtonVariant.Blue:
+                    fill = _pressed || _hover ? Theme.Blue : Theme.BlueSoft;
+                    text = _pressed || _hover ? Color.White : Theme.Blue;
+                    border = Color.Transparent;
+                    break;
+                case ButtonVariant.Purple:
+                    fill = _pressed || _hover ? Theme.Purple : Theme.PurpleSoft;
+                    text = _pressed || _hover ? Color.White : Theme.Purple;
+                    border = Color.Transparent;
+                    break;
+                case ButtonVariant.SuccessSoft:
+                    fill = _pressed || _hover ? Theme.Green : Theme.GreenSoft;
+                    text = _pressed || _hover ? Color.White : Theme.Green;
+                    border = Color.Transparent;
+                    break;
                 case ButtonVariant.Success:
                     fill = _pressed ? Theme.Green : (_hover ? Theme.Mix(Theme.Green, Color.Black, 0.08) : Theme.Green);
                     text = Color.White;

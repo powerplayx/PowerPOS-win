@@ -17,7 +17,7 @@ namespace PowerPosWin
 
     public enum ButtonVariant
     {
-        Primary, Outline, Soft, Ghost, Dark, Danger, Success
+        Primary, Outline, Soft, Ghost, Dark, Danger, Success, Blue, Purple, SuccessSoft
     }
 
     /// <summary>Design tokens and drawing helpers shared by every screen.</summary>
@@ -49,6 +49,8 @@ namespace PowerPosWin
         public static Color RedSoft = Hex("#FDEEEF");
         public static Color Blue = Hex("#2D62B7");
         public static Color BlueSoft = Hex("#EDF3FD");
+        public static Color Purple = Hex("#7C5CD6");
+        public static Color PurpleSoft = Hex("#F1EDFF");
 
         public static bool IsDark { get; private set; }
 
@@ -83,6 +85,8 @@ namespace PowerPosWin
                 RedSoft = Hex("#3A1C20");
                 Blue = Hex("#6BA6FF");
                 BlueSoft = Hex("#182B45");
+                Purple = Hex("#C4B5FD");
+                PurpleSoft = Hex("#241B3D");
             }
             else
             {
@@ -112,6 +116,8 @@ namespace PowerPosWin
                 RedSoft = Hex("#FDEEEF");
                 Blue = Hex("#2D62B7");
                 BlueSoft = Hex("#EDF3FD");
+                Purple = Hex("#7C5CD6");
+                PurpleSoft = Hex("#F1EDFF");
             }
         }
 

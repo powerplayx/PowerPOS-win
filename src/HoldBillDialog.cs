@@ -75,9 +75,9 @@ namespace PowerPosWin
 
             Body.Resize += delegate { LayoutBody(); };
 
-            AddFooterButton("Cancel", ButtonVariant.Outline, 96, delegate { RequestCancel("Discard this held-order note?"); }, null);
-            AddFooterButton("Order more", ButtonVariant.Outline, 118, delegate { CloseWithoutCancelConfirm(); }, IconKind.Plus);
-            AddFooterButton("Hold bill", ButtonVariant.Primary, 140, delegate { Accept(); }, IconKind.Clock);
+            AddFooterButton("Cancel", ButtonVariant.Danger, 96, delegate { RequestCancel("Discard this held-order note?"); }, null);
+            AddFooterButton("Order more", ButtonVariant.Blue, 118, delegate { CloseWithoutCancelConfirm(); }, IconKind.Plus);
+            AddFooterButton("Hold bill", ButtonVariant.Blue, 140, delegate { Accept(); }, IconKind.Clock);
             Shown += delegate
             {
                 LayoutBody();
@@ -129,7 +129,7 @@ namespace PowerPosWin
             preview.Product = product;
             Body.Controls.Add(preview);
             Body.Resize += delegate { preview.SetBounds(26, 10, Body.Width - 52, 200); };
-            AddFooterButton("Done", ButtonVariant.Primary, 120, delegate { DialogResult = DialogResult.OK; Close(); }, IconKind.Check);
+            AddFooterButton("Done", ButtonVariant.SuccessSoft, 120, delegate { DialogResult = DialogResult.OK; Close(); }, IconKind.Check);
             Shown += delegate { preview.SetBounds(26, 10, Body.Width - 52, 200); };
         }
 
