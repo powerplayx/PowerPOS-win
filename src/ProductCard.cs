@@ -138,9 +138,9 @@ namespace PowerPosWin
             {
                 float editSize = 26f;
                 _editRect = new RectangleF(imageRect.Right - editSize - 8, imageRect.Top + 8, editSize, editSize);
-                using (SolidBrush brush = new SolidBrush(Color.FromArgb(235, 255, 255, 255))) g.FillEllipse(brush, _editRect);
+                using (SolidBrush brush = new SolidBrush(Color.FromArgb(238, Theme.Surface))) g.FillEllipse(brush, _editRect);
                 using (Pen pen = new Pen(Theme.LineStrong, 1f)) g.DrawEllipse(pen, _editRect);
-                Theme.DrawIcon(g, IconKind.Edit, new RectangleF(_editRect.X + 5, _editRect.Y + 5, editSize - 10, editSize - 10), Theme.InkSoft, 1.7f);
+                Theme.DrawIcon(g, IconKind.Edit, new RectangleF(_editRect.X + 5, _editRect.Y + 5, editSize - 10, editSize - 10), Theme.Ink, 1.7f);
             }
 
             float textLeft = 12f;
