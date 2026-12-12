@@ -715,14 +715,15 @@ namespace PowerPosWin
             List<BarcodeBar> bars = Encode(data);
             int total = TotalWidth(bars);
             if (total <= 0 || rect.Width <= 0) return;
-            float scale = rect.Width / total;
-            float offset = 0f;
+            const int quietModules = 10;
+            float scale = rect.Width / (total + quietModules * 2f);
+            float offset = rect.X + quietModules * scale;
             using (SolidBrush brush = new SolidBrush(ink))
             {
                 foreach (BarcodeBar bar in bars)
                 {
                     float width = Math.Max(0.6f, bar.Width * scale);
-                    if (bar.Dark) g.FillRectangle(brush, rect.X + offset, rect.Y, width, rect.Height);
+                    if (bar.Dark) g.FillRectangle(brush, offset, rect.Y, width, rect.Height);
                     offset += bar.Width * scale;
                 }
             }

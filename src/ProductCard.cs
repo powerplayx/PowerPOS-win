@@ -170,8 +170,8 @@ namespace PowerPosWin
             Theme.DrawIcon(g, IconKind.Barcode, new RectangleF(_barcodeRect.Right - 24, _barcodeRect.Y + 4, 14, 14), Theme.MutedLight, 1.3f);
             if (!string.IsNullOrEmpty(Product.Barcode))
             {
-                Barcode128.Draw(g, Product.Barcode, new RectangleF(_barcodeRect.X + 8, _barcodeRect.Y + 6, _barcodeRect.Width - 42, 20), Theme.Alpha(Theme.Ink, 190));
-                Theme.Text(g, Product.Barcode, Theme.Font(7.5f), Theme.Muted, new RectangleF(_barcodeRect.X + 8, _barcodeRect.Y + 27, _barcodeRect.Width - 16, 14), StringAlignment.Center, StringAlignment.Center, false, true);
+                Barcode128.Draw(g, Product.Barcode, new RectangleF(_barcodeRect.X + 8, _barcodeRect.Y + 6, _barcodeRect.Width - 42, 24), Theme.Alpha(Theme.Ink, 190));
+                Theme.Text(g, Product.Barcode, Theme.Font(7.5f), Theme.Muted, new RectangleF(_barcodeRect.X + 8, _barcodeRect.Y + 31, _barcodeRect.Width - 16, 14), StringAlignment.Center, StringAlignment.Center, false, true);
             }
         }
 

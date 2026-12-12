@@ -157,7 +157,7 @@ namespace PowerPosWin
                 Theme.Text(g, Product.Description, Theme.Bold(10.5f), Theme.Ink, new RectangleF(16, 12, Width - 32, 20), StringAlignment.Near, StringAlignment.Center, false, true);
                 Barcode128.Draw(g, Product.Barcode, new RectangleF(30, 44, Width - 60, 108), Theme.Ink);
                 Theme.Text(g, Product.Barcode, Theme.Bold(12f), Theme.InkSoft, new RectangleF(16, 156, Width - 32, 22), StringAlignment.Center, StringAlignment.Center, false, false);
-                Theme.Text(g, "Hold the scanner 10–20 cm from the screen and aim at the bars.", Theme.Font(8.5f), Theme.Muted, new RectangleF(16, 178, Width - 32, 18), StringAlignment.Center, StringAlignment.Center, false, true);
+                Theme.Text(g, "Code 128  ·  hold the scanner 10–20 cm from the screen and aim at the bars.", Theme.Font(8.5f), Theme.Muted, new RectangleF(16, 178, Width - 32, 18), StringAlignment.Center, StringAlignment.Center, false, true);
             }
         }
     }
