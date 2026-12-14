@@ -85,6 +85,24 @@ namespace PowerPosWin
             }
         }
 
+        /// <summary>
+        /// Render a QR code that fits inside a square of maxPixels, using a whole
+        /// number of screen pixels per module so the modules stay sharp.
+        /// </summary>
+        public static Bitmap CreateQrFitted(string payload, int maxPixels)
+        {
+            if (string.IsNullOrEmpty(payload)) return null;
+            if (maxPixels < 40) maxPixels = 40;
+            using (QRCodeGenerator generator = new QRCodeGenerator())
+            using (QRCodeData data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M))
+            using (QRCode code = new QRCode(data))
+            {
+                int modules = Math.Max(1, data.ModuleMatrix.Count);
+                int pixelsPerModule = Math.Max(2, maxPixels / modules);
+                return code.GetGraphic(pixelsPerModule);
+            }
+        }
+
         private static string Tlv(string tag, string value)
         {
             string text = value ?? "";

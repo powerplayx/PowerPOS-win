@@ -565,6 +565,8 @@ namespace PowerPosWin
             {
                 ProductCard card = new ProductCard();
                 card.Product = product;
+                card.AccessibleName = product.Description;
+                card.AccessibleDescription = "Product card. Click the barcode strip to show the product code.";
                 card.Tier = _tier;
                 card.AllowNegativeStock = _allowNegative;
                 card.CurrencySymbol = _shop.CurrencySymbol;

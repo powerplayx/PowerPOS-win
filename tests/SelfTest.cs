@@ -276,6 +276,17 @@ namespace PowerPosWin
                 }, false, admin.Id, null, true);
                 Check("photo removed", withoutPhoto.ImagePath.Length == 0 && withoutPhoto.ImageFilename.Length == 0, withoutPhoto.ImagePath);
                 Check("removed photo file deleted", !File.Exists(AppEnv.ResolveImage(renamed.ImagePath)), renamed.ImagePath);
+
+                // Scan view: the barcode/QR preference is remembered between scans.
+                string scanPreference = Path.Combine(dataDir, "scan-code.txt");
+                ScanDisplay.ShowQr = true;
+                Check("scan preference saved as QR", File.ReadAllText(scanPreference).Trim() == "qr", "");
+                ScanDisplay.Reset();
+                Check("scan preference restored as QR", ScanDisplay.ShowQr, "");
+                ScanDisplay.ShowQr = false;
+                Check("scan preference saved as barcode", File.ReadAllText(scanPreference).Trim() == "barcode", "");
+                ScanDisplay.Reset();
+                Check("scan preference restored as barcode", !ScanDisplay.ShowQr, "");
             }
             finally
             {
