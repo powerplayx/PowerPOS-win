@@ -15,6 +15,7 @@ namespace PowerPosWin
         Categories,
         Reports,
         Pending,
+        Upgrade,
         Settings
     }
 
@@ -198,6 +199,9 @@ namespace PowerPosWin
                     _pos.OpenPendingBills();
                     UpdateChrome();
                     break;
+                case NavSection.Upgrade:
+                    OpenUpgrade();
+                    break;
                 case NavSection.Settings:
                     OpenSettings();
                     break;
@@ -259,6 +263,19 @@ namespace PowerPosWin
                 ModalHost.Show(this, dialog);
             }
             UpdateChrome();
+        }
+
+        private void OpenUpgrade()
+        {
+            if (!_user.CanManage)
+            {
+                _toast.Show(this, "Only an Administrator or Manager can sync to the online database.", ToastKind.Error);
+                return;
+            }
+            using (SyncDialog dialog = new SyncDialog(_repo, _shop, _user))
+            {
+                ModalHost.Show(this, dialog);
+            }
         }
 
         private void OpenSettings()
@@ -414,6 +431,7 @@ namespace PowerPosWin
             AddButton(NavSection.Categories, "Categories", IconKind.Tag);
             AddButton(NavSection.Reports, "Reports", IconKind.Trend);
             AddButton(NavSection.Pending, "Pending bills", IconKind.Clock);
+            AddButton(NavSection.Upgrade, "Upgrade", IconKind.Refresh);
             AddButton(NavSection.Settings, "Shop settings", IconKind.Settings);
 
             _logout = new IconButton();

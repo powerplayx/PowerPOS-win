@@ -792,6 +792,50 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
             return result;
         }
 
+        /// <summary>All sales with their line items, used by the online sync.</summary>
+        public List<SaleExport> GetSalesForSync(long shopId)
+        {
+            List<SaleExport> sales = new List<SaleExport>();
+            Dictionary<long, SaleExport> byId = new Dictionary<long, SaleExport>();
+            foreach (Row row in _db.Query(@"SELECT s.*, COALESCE(u.full_name, '') AS cashier_name
+                                            FROM sales s LEFT JOIN users u ON u.id = s.user_id
+                                            WHERE s.shop_id = ? ORDER BY s.id", shopId))
+            {
+                SaleExport sale = new SaleExport();
+                sale.ReceiptNo = row.Str("receipt_no");
+                sale.CreatedAt = row.Str("created_at");
+                sale.PriceTier = (int)row.Int("price_tier");
+                sale.Subtotal = row.Num("subtotal");
+                sale.Discount = row.Num("discount");
+                sale.ServiceCharge = row.Num("service_charge");
+                sale.VatAmount = row.Num("vat_amount");
+                sale.Total = row.Num("total");
+                sale.Paid = row.Num("paid");
+                sale.Change = row.Num("change_amount");
+                sale.PaymentMethod = row.Str("payment_method");
+                sale.Note = row.Str("note");
+                sale.CashierName = row.Str("cashier_name");
+                sales.Add(sale);
+                byId[row.Int("id")] = sale;
+            }
+            foreach (Row row in _db.Query(@"SELECT si.sale_id, si.barcode, si.description, si.unit, si.qty, si.unit_price, si.line_total
+                                            FROM sale_items si JOIN sales s ON s.id = si.sale_id
+                                            WHERE s.shop_id = ? ORDER BY si.sale_id, si.id", shopId))
+            {
+                SaleExport sale;
+                if (!byId.TryGetValue(row.Int("sale_id"), out sale)) continue;
+                SaleLineExport line = new SaleLineExport();
+                line.Barcode = row.Str("barcode");
+                line.Description = row.Str("description");
+                line.Unit = row.Str("unit");
+                line.Qty = row.Num("qty");
+                line.UnitPrice = row.Num("unit_price");
+                line.LineTotal = row.Num("line_total");
+                sale.Lines.Add(line);
+            }
+            return sales;
+        }
+
         public List<SaleSummary> GetRecentSales(long shopId, int limit)
         {
             List<Row> rows = _db.Query(@"SELECT s.*, u.full_name AS cashier_name,

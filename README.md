@@ -29,6 +29,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 - **Safe item removal** — only an Administrator or Manager can clear the order or remove cart items; the controls are hidden for Cashier accounts. When allowed, removing an item or reducing quantity to zero asks for confirmation.
 - **Receipt** — thermal-style preview, print to the Windows default printer, or save a `.txt` copy. QR/transfer bills carry the PromptPay QR at the bottom of the receipt, and the uploaded shop logo replaces the default mark at the top.
 - **Sales** — today's revenue/bills/held bills and recent receipts, with CSV export.
+- **Upgrade / online sync** — administrators and managers can copy the shop's products, categories, sales and sale lines to an online **MariaDB** or **PostgreSQL** database. Enter host, port, database, user and password in **Upgrade**, test the connection, then sync; tables are created as `pp_*` on the server and repeat syncs update existing rows. The connection details are remembered, and the password only when **Remember password** is ticked (encrypted for the Windows user).
 - **Photo import** — the exact PHP filename convention, including folder-per-category bulk import.
 - **Shop settings** — name, address, receipt header/footer, currency, VAT, service charge, daily quota, negative stock, PromptPay account and shop logo upload.
 - **Local accounts** — administrator, manager and cashier roles with price tiers.
@@ -41,7 +42,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 
 ## Install with the MSI (recommended)
 
-`PowerPOS-win-1.0.22.msi` is a standard Windows Installer package. Double-click it and approve the UAC
+`PowerPOS-win-1.0.23.msi` is a standard Windows Installer package. Double-click it and approve the UAC
 prompt; the installer wizard then installs to **`C:\Program Files\PowerPOS`**, creating that folder if
 it does not exist.
 
@@ -59,13 +60,13 @@ cleanest upgrade path.
 Silent deployment from an elevated command prompt:
 
 ```bat
-msiexec /i "PowerPOS-win-1.0.22.msi" /qn
+msiexec /i "PowerPOS-win-1.0.23.msi" /qn
 ```
 
 Uninstall from **Apps & features**, or silently with:
 
 ```bat
-msiexec /x "PowerPOS-win-1.0.22.msi" /qn
+msiexec /x "PowerPOS-win-1.0.23.msi" /qn
 ```
 
 Windows Installer handles the Program Files permissions itself, so there is no custom extraction step
@@ -79,7 +80,7 @@ that can fail after copying files.
 
 ## Run it without installing
 
-Extract `PowerPOS-win-1.0.22.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
+Extract `PowerPOS-win-1.0.23.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
 
 Sign in with one of the demo accounts:
 
@@ -186,7 +187,7 @@ The project compiles with the C# compiler that ships with Windows — no SDK, Nu
 ```powershell
 cd PowerPOS-Win
 powershell -ExecutionPolicy Bypass -File build.ps1        # builds dist\PowerPOS win.exe + assets + seed
-powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.22.msi with WiX
+powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.23.msi with WiX
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test  # also builds tests\SelfTest.exe
 .\tests\SelfTest.exe                                      # 79 data-layer checks
 ```
@@ -208,6 +209,8 @@ src/Db.cs            SQLite P/Invoke layer over winsqlite3.dll
 src/Repo.cs          schema, auth, hold/resume, checkout, sales, import
 src/ImageParser.cs   the barcode_description_qty_unit_price1_price2_price3 parser
 src/Totals.cs        money, quantity and totals maths
+src/OnlineSync.cs    pushes the local shop data to MariaDB or PostgreSQL
+src/SyncDialog.cs    the Upgrade menu (host, database, user, password)
 src/Theme.cs         design tokens, icons, logo, Code 128 renderer
 src/Ui.cs            flat buttons, text fields, chips, dropdown, modal shell
 src/PosView.cs       the register (catalog + cart)
@@ -221,11 +224,13 @@ src/PreSaleBill.cs   customer pre-sale bill renderer and printer
 src/PromptPay.cs     EMVCo PromptPay payload, CRC16 and QR rendering
 src/MainForm.cs      sidebar, top bar and navigation
 lib/QRCoder.dll      MIT QR encoder bundled with the app
+lib/MySqlConnector.dll, lib/Npgsql.dll  MariaDB and PostgreSQL drivers (vendored, with their dependencies)
 build-msi.ps1        generates WiX source from dist and builds the MSI
 tools/ui-smoke.ps1   automated end-to-end UI smoke test (UI Automation)
 tools/ui-product-photo-check.ps1  uploads, replaces and removes a product photo through the editor
 tools/ui-scan-code-check.ps1  switches the scan view between Code 128 and QR
 tools/ui-bill-note-check.ps1  holds two blank-note bills and checks Bill #1 / Bill #2
+tools/ui-upgrade-check.ps1  opens Upgrade and tests a MariaDB/PostgreSQL connection
 tests/SelfTest.cs    parser, totals, database, hold/resume and checkout tests
 ```
 
@@ -238,7 +243,7 @@ Design tokens (colours, radii, typography) are taken from the PHP app's `assets/
 - **Unexpected error** — check `error.log` in the data folder; the app also shows the path.
 - **MSI installation blocked** — approve the UAC prompt (Program Files requires administrator rights).
   If an older **PowerPOS win** entry exists in Apps & features, uninstall it first. For diagnostics:
-  `msiexec /i "PowerPOS-win-1.0.22.msi" /l*v msi.log`.
+  `msiexec /i "PowerPOS-win-1.0.23.msi" /l*v msi.log`.
 - **Receipt prints on the wrong paper** — the receipt is laid out for 80 mm thermal paper;
   set your receipt printer as the Windows default printer before clicking Print.
 - **Forgot the demo password** — the seed accounts are fixed; for a production shop, replace the

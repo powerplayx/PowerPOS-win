@@ -121,9 +121,11 @@ $refs = @(
     '/reference:System.Drawing.dll',
     '/reference:System.Windows.Forms.dll',
     '/reference:System.Web.Extensions.dll',
-    '/reference:System.Security.dll',
-    ('/reference:' + (Join-Path $root 'lib\QRCoder.dll'))
+    '/reference:System.Security.dll'
 )
+foreach ($libDll in Get-ChildItem (Join-Path $root 'lib') -Filter *.dll) { $refs += ('/reference:' + $libDll.FullName) }
+$netstandard = 'C:\Windows\Microsoft.NET\assembly\GAC_MSIL\netstandard\v4.0_2.0.0.0__cc7b13ffcd2ddd51\netstandard.dll'
+if (Test-Path $netstandard) { $refs += ('/reference:' + $netstandard) }
 $cscArgs = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/debug-',
     ('/out:' + $outExe), ('/win32icon:' + $ico), ('/win32manifest:' + $manifest)
@@ -135,7 +137,11 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Compilation failed.'
 }
 Write-Host "Built $outExe"
-Copy-Item (Join-Path $root 'lib\QRCoder.dll') (Join-Path $dist 'QRCoder.dll') -Force
+foreach ($libDll in Get-ChildItem (Join-Path $root 'lib') -Filter *.dll) {
+    Copy-Item $libDll.FullName (Join-Path $dist $libDll.Name) -Force
+}
+$appConfig = Join-Path $root 'app.config'
+if (Test-Path $appConfig) { Copy-Item $appConfig (Join-Path $dist 'PowerPOS win.exe.config') -Force }
 
 # ---------------------------------------------------------------- assets ----
 $fontSrc = Join-Path $root 'assets\fonts'

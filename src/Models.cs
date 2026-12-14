@@ -294,4 +294,78 @@ namespace PowerPosWin
         public readonly List<ReportDay> Days = new List<ReportDay>();
         public readonly List<ReportLowStock> LowStock = new List<ReportLowStock>();
     }
+
+    public enum SyncEngine
+    {
+        MariaDb,
+        PostgreSql
+    }
+
+    /// <summary>Connection details for the online database used by the upgrade sync.</summary>
+    public sealed class SyncSettings
+    {
+        public SyncEngine Engine = SyncEngine.MariaDb;
+        public string Host = "";
+        public int Port;
+        public string Database = "";
+        public string User = "";
+        public string Password = "";
+        public bool RememberPassword;
+
+        public int EffectivePort { get { return Port > 0 ? Port : DefaultPort; } }
+
+        public int DefaultPort { get { return Engine == SyncEngine.PostgreSql ? 5432 : 3306; } }
+
+        public SyncSettings Copy()
+        {
+            SyncSettings copy = new SyncSettings();
+            copy.Engine = Engine;
+            copy.Host = Host;
+            copy.Port = Port;
+            copy.Database = Database;
+            copy.User = User;
+            copy.Password = Password;
+            copy.RememberPassword = RememberPassword;
+            return copy;
+        }
+    }
+
+    public sealed class SyncResult
+    {
+        public bool Ok;
+        public string Message = "";
+        public string ServerVersion = "";
+        public int Products;
+        public int Categories;
+        public int Sales;
+        public int SaleItems;
+    }
+
+    public sealed class SaleExport
+    {
+        public string ReceiptNo = "";
+        public string CreatedAt = "";
+        public int PriceTier = 1;
+        public double Subtotal;
+        public double Discount;
+        public double ServiceCharge;
+        public double VatAmount;
+        public double Total;
+        public double Paid;
+        public double Change;
+        public string PaymentMethod = "cash";
+        public string Note = "";
+        public string CashierName = "";
+        public readonly List<SaleLineExport> Lines = new List<SaleLineExport>();
+    }
+
+    public sealed class SaleLineExport
+    {
+        public string Barcode = "";
+        public string Description = "";
+        public string Unit = "";
+        public double Qty;
+        public double UnitPrice;
+        public double LineTotal;
+    }
 }
