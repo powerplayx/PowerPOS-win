@@ -58,11 +58,12 @@ namespace PowerPosWin
             SyncSettings saved = LoadSettings();
             _engine.SelectItem(saved.Engine == SyncEngine.PostgreSql ? "PostgreSQL" : "MariaDB");
             _host.Text = saved.Host;
-            _port.Text = saved.Port > 0 ? saved.Port.ToString(CultureInfo.InvariantCulture) : "";
+            _port.Text = saved.Port > 0 ? saved.Port.ToString(CultureInfo.InvariantCulture) : DefaultPortText();
             _database.Text = saved.Database;
             _userField.Text = saved.User;
             _remember.Checked = saved.RememberPassword;
             if (saved.RememberPassword) _password.Text = saved.Password;
+            _engine.SelectionChanged += delegate { _port.Text = DefaultPortText(); };
 
             Shown += delegate { LayoutBody(); _host.Focus(); };
             Resize += delegate { LayoutBody(); };
@@ -172,6 +173,11 @@ namespace PowerPosWin
         }
 
         // -------------------------------------------------------- operations ---
+
+        private string DefaultPortText()
+        {
+            return _engine.SelectedItem == "PostgreSQL" ? "5432" : "3306";
+        }
 
         private SyncSettings ReadSettings()
         {
