@@ -59,6 +59,7 @@ namespace PowerPosWin
             _testButton = AddFooterButton("Test connection", ButtonVariant.Outline, 150, delegate { TestConnection(); }, null);
             _webTestButton = AddFooterButton("Test web", ButtonVariant.Outline, 118, delegate { TestWebUpload(); }, null);
             _syncButton = AddFooterButton("Sync now", ButtonVariant.Primary, 140, delegate { RunSync(); }, IconKind.Upload);
+            AddFooterButton("Config", ButtonVariant.Outline, 100, delegate { ShowConfigMenu(); }, IconKind.Settings);
             AddFooterButton("Close", ButtonVariant.Outline, 96, delegate { Close(); }, null);
 
             _worker.WorkerReportsProgress = true;
@@ -70,16 +71,7 @@ namespace PowerPosWin
             _worker.RunWorkerCompleted += WorkerCompleted;
 
             SyncSettings saved = LoadSettings();
-            _engine.SelectItem(saved.Engine == SyncEngine.PostgreSql ? "PostgreSQL" : "MariaDB");
-            _host.Text = saved.Host;
-            _port.Text = saved.Port > 0 ? saved.Port.ToString(CultureInfo.InvariantCulture) : DefaultPortText();
-            _database.Text = saved.Database;
-            _userField.Text = saved.User;
-            _remember.Checked = saved.RememberPassword;
-            if (saved.RememberPassword) _password.Text = saved.Password;
-            _webUrl.Text = saved.WebUploadUrl;
-            _webKey.Text = saved.WebUploadKey;
-            _uploadImages.Checked = saved.UploadImages && saved.WebUploadUrl.Length > 0;
+            ApplySettings(saved);
             _engine.SelectionChanged += delegate { _port.Text = DefaultPortText(); };
 
             Shown += delegate { LayoutBody(); _host.Focus(); };
@@ -235,6 +227,101 @@ namespace PowerPosWin
         private string DefaultPortText()
         {
             return _engine.SelectedItem == "PostgreSQL" ? "5432" : "3306";
+        }
+
+        /// <summary>Fill the form from saved or imported settings.</summary>
+        private void ApplySettings(SyncSettings settings)
+        {
+            if (settings == null) return;
+            _engine.SelectItem(settings.Engine == SyncEngine.PostgreSql ? "PostgreSQL" : "MariaDB");
+            _host.Text = settings.Host ?? "";
+            _port.Text = settings.Port > 0 ? settings.Port.ToString(CultureInfo.InvariantCulture) : DefaultPortText();
+            _database.Text = settings.Database ?? "";
+            _userField.Text = settings.User ?? "";
+            _password.Text = settings.Password ?? "";
+            _remember.Checked = settings.RememberPassword && !string.IsNullOrEmpty(settings.Password);
+            _webUrl.Text = settings.WebUploadUrl ?? "";
+            _webKey.Text = settings.WebUploadKey ?? "";
+            _uploadImages.Checked = settings.UploadImages && !string.IsNullOrEmpty(settings.WebUploadUrl);
+        }
+
+        /// <summary>Load/Save a settings.sync file so a customer can import the exact configuration.</summary>
+        private void ShowConfigMenu()
+        {
+            if (_busy) return;
+            ContextMenuStrip menu = new ContextMenuStrip();
+            menu.BackColor = Theme.Surface;
+            menu.ForeColor = Theme.Ink;
+            menu.Font = Theme.Font(9.5f);
+            menu.ShowImageMargin = false;
+            ToolStripMenuItem load = new ToolStripMenuItem("Load settings…");
+            load.Click += delegate { LoadConfigFile(); };
+            ToolStripMenuItem save = new ToolStripMenuItem("Save settings…");
+            save.Click += delegate { SaveConfigFile(); };
+            menu.Items.Add(load);
+            menu.Items.Add(save);
+            menu.Show(Cursor.Position);
+        }
+
+        private void LoadConfigFile()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Load sync settings";
+                dialog.Filter = "PowerPOS sync settings (*.sync)|*.sync|All files (*.*)|*.*";
+                dialog.CheckFileExists = true;
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                try
+                {
+                    string text = File.ReadAllText(dialog.FileName);
+                    SyncSettings settings;
+                    string error;
+                    if (!SyncConfigFile.TryParse(text, out settings, out error))
+                    {
+                        Log("Load failed: " + error);
+                        MessageBox.Show(FindForm(), "This is not a valid settings.sync file.\n\n" + error,
+                            "Upgrade", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    ApplySettings(settings);
+                    SaveSettings(ReadSettings());
+                    Log("Loaded settings from " + Path.GetFileName(dialog.FileName) + " — review the values, then Sync now.");
+                }
+                catch (Exception exception)
+                {
+                    Log("Load failed: " + exception.Message);
+                    MessageBox.Show(FindForm(), "The settings file could not be read: " + exception.Message,
+                        "Upgrade", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private void SaveConfigFile()
+        {
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = "Save sync settings";
+                dialog.Filter = "PowerPOS sync settings (*.sync)|*.sync";
+                dialog.FileName = SyncConfigFile.DefaultFileName;
+                dialog.InitialDirectory = AppEnv.ExportDir;
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                DialogResult confirm = MessageBox.Show(FindForm(),
+                    "settings.sync contains the database password and the photo upload key in plain text.\n\n" +
+                    "Save it and send it to the customer only over a trusted channel.",
+                    "Save settings", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (confirm != DialogResult.Yes) return;
+                try
+                {
+                    File.WriteAllText(dialog.FileName, SyncConfigFile.Build(ReadSettings()));
+                    Log("Settings saved to " + Path.GetFileName(dialog.FileName));
+                }
+                catch (Exception exception)
+                {
+                    Log("Save failed: " + exception.Message);
+                    MessageBox.Show(FindForm(), "The settings file could not be saved: " + exception.Message,
+                        "Upgrade", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         private SyncSettings ReadSettings()

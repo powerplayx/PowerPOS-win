@@ -313,6 +313,34 @@ namespace PowerPosWin
                 webNoUnit.Price1 = 10d;
                 string webName2 = WebImageUploader.BuildFilename(webNoUnit);
                 Check("upload filename keeps spaces and empty unit", webName2 == "123_Test Item Deluxe_5__10.00_0.00_0.00.jpg", webName2);
+
+                // settings.sync export/import round trip.
+                SyncSettings exported = new SyncSettings();
+                exported.Engine = SyncEngine.PostgreSql;
+                exported.Host = "192.168.1.104";
+                exported.Port = 5432;
+                exported.Database = "local_powerpos_ent";
+                exported.User = "deck";
+                exported.Password = "0000";
+                exported.WebUploadUrl = "https://example.test/php-server/upload.php";
+                exported.WebUploadKey = "secret-key";
+                exported.UploadImages = true;
+                string configText = SyncConfigFile.Build(exported);
+                SyncSettings imported;
+                string configError;
+                bool parsed = SyncConfigFile.TryParse(configText, out imported, out configError);
+                Check("settings.sync round trip", parsed && imported.Engine == SyncEngine.PostgreSql && imported.Host == "192.168.1.104" &&
+                    imported.Port == 5432 && imported.Database == "local_powerpos_ent" && imported.User == "deck" &&
+                    imported.Password == "0000" && imported.WebUploadUrl == exported.WebUploadUrl &&
+                    imported.WebUploadKey == "secret-key" && imported.UploadImages, configError);
+
+                SyncSettings broken;
+                string brokenError;
+                Check("settings.sync rejects missing host", !SyncConfigFile.TryParse("engine=MariaDb\ndatabase=x\nuser=y\n", out broken, out brokenError) && brokenError.Length > 0, brokenError);
+
+                SyncSettings minimal;
+                string minimalError;
+                Check("settings.sync defaults the port", SyncConfigFile.TryParse("engine=MariaDb\nhost=10.0.0.5\ndatabase=shop\nuser=pos\n", out minimal, out minimalError) && minimal.Port == 3306, minimalError);
             }
             finally
             {

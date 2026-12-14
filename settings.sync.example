@@ -1,0 +1,16 @@
+# PowerPOS win - online sync settings (example)
+# Save this file from Upgrade > Config > Save settings, then send it to the
+# customer. They open Upgrade > Config > Load settings and press Sync now.
+#
+# This file contains the database password and the photo upload key in plain
+# text: share it privately (never on a public link).
+version=1
+engine=MariaDb
+host=192.168.1.104
+port=3306
+database=local_powerpos_ent
+user=deck
+password=0000
+web_url=https://your-server/powerpos/php-server/upload.php
+web_key=change-me-to-the-token-in-php-server-config
+upload_images=1

@@ -172,7 +172,7 @@ if (-not (Test-Path $seedSrc)) { $seedSrc = Join-Path (Split-Path $root -Parent)
 if ($Test) {
     $testDir = Join-Path $root 'tests'
     $testExe = Join-Path $testDir 'SelfTest.exe'
-    $dataFiles = @('Db.cs','Models.cs','Json.cs','ImageParser.cs','Totals.cs','Repo.cs','AppEnv.cs','Bootstrap.cs','ImageStore.cs','ScanDisplay.cs','WebImageUploader.cs')
+    $dataFiles = @('Db.cs','Models.cs','Json.cs','ImageParser.cs','Totals.cs','Repo.cs','AppEnv.cs','Bootstrap.cs','ImageStore.cs','ScanDisplay.cs','WebImageUploader.cs','SyncConfigFile.cs')
     $testSources = @()
     foreach ($f in $dataFiles) { $p = Join-Path $srcDir $f; if (Test-Path $p) { $testSources += $p } }
     $testSources += (Join-Path $testDir 'SelfTest.cs')
