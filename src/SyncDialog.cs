@@ -10,8 +10,8 @@ using System.Windows.Forms;
 namespace PowerPosWin
 {
     /// <summary>
-    /// "Upgrade" menu: copies the local shop database to an online MariaDB or
-    /// PostgreSQL database. Connection details are remembered per machine.
+    /// "Upgrade" menu: copies the local shop database to an online MariaDB
+    /// database. Connection details are remembered per machine.
     /// </summary>
     public sealed class SyncDialog : ModalForm
     {
@@ -89,7 +89,7 @@ namespace PowerPosWin
             Body.Controls.Add(engineLabel);
             engine = new DropdownField();
             engine.AccessibleName = "Engine";
-            engine.SetItems(new System.Collections.Generic.List<string> { "MariaDB", "PostgreSQL" });
+            engine.SetItems(new System.Collections.Generic.List<string> { "MariaDB" });
             engine.SelectItem("MariaDB");
             Body.Controls.Add(engine);
 
@@ -102,7 +102,7 @@ namespace PowerPosWin
 
             Label hint = MakeLabel("", 8.2f, Theme.Muted, false);
             hint.Name = "engineHint";
-            hint.Text = "MariaDB default port 3306 · PostgreSQL default port 5432. Tables are created as pp_*; photos go to store/<shop>/<category>/.";
+            hint.Text = "MariaDB · default port 3306. Tables are created as pp_*; photos go to store/<shop>/<category>/.";
             Body.Controls.Add(hint);
 
             remember = new ToggleSwitch();
@@ -229,7 +229,7 @@ namespace PowerPosWin
 
         private string DefaultPortText()
         {
-            return _engine.SelectedItem == "PostgreSQL" ? "5432" : "3306";
+            return "3306";
         }
 
         /// <summary>Pack every product photo into a ZIP with the web store layout.</summary>
@@ -269,7 +269,7 @@ namespace PowerPosWin
         private void ApplySettings(SyncSettings settings)
         {
             if (settings == null) return;
-            _engine.SelectItem(settings.Engine == SyncEngine.PostgreSql ? "PostgreSQL" : "MariaDB");
+            _engine.SelectItem("MariaDB");
             _host.Text = settings.Host ?? "";
             _port.Text = settings.Port > 0 ? settings.Port.ToString(CultureInfo.InvariantCulture) : DefaultPortText();
             _database.Text = settings.Database ?? "";
@@ -363,7 +363,7 @@ namespace PowerPosWin
         private SyncSettings ReadSettings()
         {
             SyncSettings settings = new SyncSettings();
-            settings.Engine = _engine.SelectedIndex == 1 ? SyncEngine.PostgreSql : SyncEngine.MariaDb;
+            settings.Engine = SyncEngine.MariaDb;
             settings.Host = _host.Text.Trim();
             settings.Database = _database.Text.Trim();
             settings.User = _userField.Text.Trim();
@@ -551,7 +551,7 @@ namespace PowerPosWin
                     if (split <= 0) continue;
                     string key = line.Substring(0, split);
                     string value = line.Substring(split + 1);
-                    if (key == "engine") settings.Engine = value == "PostgreSql" ? SyncEngine.PostgreSql : SyncEngine.MariaDb;
+                    if (key == "engine") settings.Engine = SyncEngine.MariaDb;
                     else if (key == "host") settings.Host = value;
                     else if (key == "port")
                     {
@@ -593,7 +593,7 @@ namespace PowerPosWin
             {
                 AppEnv.Initialize();
                 StringBuilder builder = new StringBuilder();
-                builder.AppendLine("engine=" + (settings.Engine == SyncEngine.PostgreSql ? "PostgreSql" : "MariaDb"));
+                builder.AppendLine("engine=MariaDb");
                 builder.AppendLine("host=" + settings.Host);
                 builder.AppendLine("port=" + (settings.Port > 0 ? settings.Port.ToString(CultureInfo.InvariantCulture) : ""));
                 builder.AppendLine("database=" + settings.Database);

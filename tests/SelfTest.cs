@@ -318,9 +318,9 @@ namespace PowerPosWin
 
                 // settings.sync export/import round trip.
                 SyncSettings exported = new SyncSettings();
-                exported.Engine = SyncEngine.PostgreSql;
+                exported.Engine = SyncEngine.MariaDb;
                 exported.Host = "192.168.1.104";
-                exported.Port = 5432;
+                exported.Port = 3306;
                 exported.Database = "local_powerpos_ent";
                 exported.User = "deck";
                 exported.Password = "0000";
@@ -331,10 +331,14 @@ namespace PowerPosWin
                 SyncSettings imported;
                 string configError;
                 bool parsed = SyncConfigFile.TryParse(configText, out imported, out configError);
-                Check("settings.sync round trip", parsed && imported.Engine == SyncEngine.PostgreSql && imported.Host == "192.168.1.104" &&
-                    imported.Port == 5432 && imported.Database == "local_powerpos_ent" && imported.User == "deck" &&
+                Check("settings.sync round trip", parsed && imported.Engine == SyncEngine.MariaDb && imported.Host == "192.168.1.104" &&
+                    imported.Port == 3306 && imported.Database == "local_powerpos_ent" && imported.User == "deck" &&
                     imported.Password == "0000" && imported.WebUploadUrl == exported.WebUploadUrl &&
                     imported.WebUploadKey == "secret-key" && imported.UploadImages, configError);
+
+                SyncSettings pgSettings;
+                string pgError;
+                Check("settings.sync rejects PostgreSQL", !SyncConfigFile.TryParse("engine=PostgreSql\nhost=10.0.0.5\ndatabase=shop\nuser=pos\n", out pgSettings, out pgError) && pgError.Length > 0, pgError);
 
                 SyncSettings broken;
                 string brokenError;

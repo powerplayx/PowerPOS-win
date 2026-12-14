@@ -29,7 +29,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 - **Safe item removal** — only an Administrator or Manager can clear the order or remove cart items; the controls are hidden for Cashier accounts. When allowed, removing an item or reducing quantity to zero asks for confirmation.
 - **Receipt** — choose **80 mm thermal** or **A4 invoice** in the receipt window (the choice is remembered), then print to the Windows default printer or save a `.txt` copy. Both layouts carry the shop logo, totals and the PromptPay QR; long bills continue onto further A4 pages.
 - **Sales** — today's revenue/bills/held bills and recent receipts, with CSV export.
-- **Upgrade / online sync** — only administrators see the **Upgrade** menu; they can copy the shop's products, categories, sales and sale lines to an online **MariaDB** or **PostgreSQL** database. The dialog checks host, database and user before connecting (and the photo upload fields when that option is on), shows a progress bar and a scrollable log, and a green check appears on the top bar after a successful sync, with the last sync time on hover. **Config → Save settings…** writes a portable `settings.sync` file (see [settings.sync.example](settings.sync.example)) that a customer loads with **Config → Load settings…**, so nobody retypes the connection details. After a successful sync an **Export to ZIP** button appears and packs every product photo as `store/<shop>/<category>/<barcode>_<description>_<qty>_<unit>_<p1>_<p2>_<p3>.jpg`, ready to unzip into the web store. Enter host, database, user and password in **Upgrade**, test the connection, then sync; the port fills itself from the selected engine (3306 / 5432) and can still be overridden. Tables are created as `pp_*` on the server and repeat syncs update existing rows. The connection details are remembered, and the password only when **Remember password** is ticked (encrypted for the Windows user).
+- **Upgrade / online sync** — only administrators see the **Upgrade** menu; they can copy the shop's products, categories, sales and sale lines to an online **MariaDB** database. The dialog checks host, database and user before connecting (and the photo upload fields when that option is on), shows a progress bar and a scrollable log, and a green check appears on the top bar after a successful sync, with the last sync time on hover. **Config → Save settings…** writes a portable `settings.sync` file (see [settings.sync.example](settings.sync.example)) that a customer loads with **Config → Load settings…**, so nobody retypes the connection details. After a successful sync an **Export to ZIP** button appears and packs every product photo as `store/<shop>/<category>/<barcode>_<description>_<qty>_<unit>_<p1>_<p2>_<p3>.jpg`, ready to unzip into the web store. Enter host, database, user and password in **Upgrade**, test the connection, then sync; the port fills itself from the selected engine (default 3306) and can still be overridden. Tables are created as `pp_*` on the server and repeat syncs update existing rows. The connection details are remembered, and the password only when **Remember password** is ticked (encrypted for the Windows user).
 - **Online report** — [`php-server/report.php`](php-server/report.php) (deployed on the web server, password protected) reads the synced `pp_*` tables and shows revenue, bills, average bill, items sold, stock value, low stock, sales by day, payment mix, top products, category stock and recent sales for any shop and 7/30/90-day or all-time period.
 - **Product photos to the web server** — deploy the small PHP endpoint in [`php-server/`](php-server/README.md) and Upgrade can also push each product photo to `store/<shop>/<category>/<barcode>_<description>_<qty>_<unit>_<p1>_<p2>_<p3>.jpg` (`_` is the separator, the description keeps its spaces). Unchanged photos are skipped by SHA-256, and the endpoint is protected by a shared key.
 - **Photo import** — the exact PHP filename convention, including folder-per-category bulk import.
@@ -44,7 +44,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 
 ## Install with the MSI (recommended)
 
-`PowerPOS-win-1.0.32.msi` is a standard Windows Installer package. Double-click it and approve the UAC
+`PowerPOS-win-1.0.33.msi` is a standard Windows Installer package. Double-click it and approve the UAC
 prompt; the installer wizard then installs to **`C:\Program Files\PowerPOS`**, creating that folder if
 it does not exist.
 
@@ -62,13 +62,13 @@ cleanest upgrade path.
 Silent deployment from an elevated command prompt:
 
 ```bat
-msiexec /i "PowerPOS-win-1.0.32.msi" /qn
+msiexec /i "PowerPOS-win-1.0.33.msi" /qn
 ```
 
 Uninstall from **Apps & features**, or silently with:
 
 ```bat
-msiexec /x "PowerPOS-win-1.0.32.msi" /qn
+msiexec /x "PowerPOS-win-1.0.33.msi" /qn
 ```
 
 Windows Installer handles the Program Files permissions itself, so there is no custom extraction step
@@ -86,7 +86,7 @@ in `C:\Program Files\PowerPOS\php-server`. Copy that folder to your web server w
 
 ## Run it without installing
 
-Extract `PowerPOS-win-1.0.32.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
+Extract `PowerPOS-win-1.0.33.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
 
 Sign in with one of the demo accounts:
 
@@ -193,7 +193,7 @@ The project compiles with the C# compiler that ships with Windows — no SDK, Nu
 ```powershell
 cd PowerPOS-Win
 powershell -ExecutionPolicy Bypass -File build.ps1        # builds dist\PowerPOS win.exe + assets + seed
-powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.32.msi with WiX
+powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.33.msi with WiX
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test  # also builds tests\SelfTest.exe
 .\tests\SelfTest.exe                                      # 79 data-layer checks
 ```
@@ -215,7 +215,7 @@ src/Db.cs            SQLite P/Invoke layer over winsqlite3.dll
 src/Repo.cs          schema, auth, hold/resume, checkout, sales, import
 src/ImageParser.cs   the barcode_description_qty_unit_price1_price2_price3 parser
 src/Totals.cs        money, quantity and totals maths
-src/OnlineSync.cs    pushes the local shop data to MariaDB or PostgreSQL
+src/OnlineSync.cs    pushes the local shop data to MariaDB
 src/SyncDialog.cs    the Upgrade menu (host, database, user, password)
 src/Theme.cs         design tokens, icons, logo, Code 128 renderer
 src/Ui.cs            flat buttons, text fields, chips, dropdown, modal shell
@@ -237,7 +237,7 @@ tools/ui-smoke.ps1   automated end-to-end UI smoke test (UI Automation)
 tools/ui-product-photo-check.ps1  uploads, replaces and removes a product photo through the editor
 tools/ui-scan-code-check.ps1  switches the scan view between Code 128 and QR
 tools/ui-bill-note-check.ps1  holds two blank-note bills and checks Bill #1 / Bill #2
-tools/ui-upgrade-check.ps1  opens Upgrade and tests a MariaDB/PostgreSQL connection
+tools/ui-upgrade-check.ps1  opens Upgrade and tests a MariaDB connection
 tests/SelfTest.cs    parser, totals, database, hold/resume and checkout tests
 ```
 
@@ -250,7 +250,7 @@ Design tokens (colours, radii, typography) are taken from the PHP app's `assets/
 - **Unexpected error** — check `error.log` in the data folder; the app also shows the path.
 - **MSI installation blocked** — approve the UAC prompt (Program Files requires administrator rights).
   If an older **PowerPOS win** entry exists in Apps & features, uninstall it first. For diagnostics:
-  `msiexec /i "PowerPOS-win-1.0.32.msi" /l*v msi.log`.
+  `msiexec /i "PowerPOS-win-1.0.33.msi" /l*v msi.log`.
 - **Receipt prints on the wrong paper** — the receipt is laid out for 80 mm thermal paper;
   set your receipt printer as the Windows default printer before clicking Print.
 - **Forgot the demo password** — the seed accounts are fixed; for a production shop, replace the

@@ -20,7 +20,7 @@ namespace PowerPosWin
             builder.AppendLine("# Load this file in Upgrade > Config > Load settings.");
             builder.AppendLine("# It contains the database password and photo upload key: share it privately.");
             builder.AppendLine("version=1");
-            builder.AppendLine("engine=" + (settings.Engine == SyncEngine.PostgreSql ? "PostgreSql" : "MariaDb"));
+            builder.AppendLine("engine=MariaDb");
             builder.AppendLine("host=" + (settings.Host ?? ""));
             builder.AppendLine("port=" + (settings.Port > 0 ? settings.Port.ToString(CultureInfo.InvariantCulture) : ""));
             builder.AppendLine("database=" + (settings.Database ?? ""));
@@ -46,6 +46,7 @@ namespace PowerPosWin
             bool hasHost = false;
             bool hasDatabase = false;
             bool hasUser = false;
+            string engineValue = "";
             foreach (string rawLine in text.Replace("\r\n", "\n").Split('\n'))
             {
                 string line = rawLine.Trim();
@@ -58,10 +59,8 @@ namespace PowerPosWin
                 {
                     case "engine":
                         hasEngine = true;
-                        settings.Engine = value.Equals("PostgreSql", StringComparison.OrdinalIgnoreCase) ||
-                                          value.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase)
-                            ? SyncEngine.PostgreSql
-                            : SyncEngine.MariaDb;
+                        engineValue = value;
+                        settings.Engine = SyncEngine.MariaDb;
                         break;
                     case "host": settings.Host = value; hasHost = value.Length > 0; break;
                     case "port":
@@ -81,8 +80,16 @@ namespace PowerPosWin
             if (!hasHost) { error = "The settings file has no host."; return false; }
             if (!hasDatabase) { error = "The settings file has no database name."; return false; }
             if (!hasUser) { error = "The settings file has no database user."; return false; }
+            if (hasEngine && engineValue.Length > 0 &&
+                !engineValue.Equals("MariaDb", StringComparison.OrdinalIgnoreCase) &&
+                !engineValue.Equals("MariaDB", StringComparison.OrdinalIgnoreCase) &&
+                !engineValue.Equals("mysql", StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Only MariaDB is supported in this version (engine=" + engineValue + ").";
+                return false;
+            }
             if (!hasEngine) settings.Engine = SyncEngine.MariaDb;
-            if (settings.Port <= 0) settings.Port = settings.Engine == SyncEngine.PostgreSql ? 5432 : 3306;
+            if (settings.Port <= 0) settings.Port = 3306;
             if (string.IsNullOrEmpty(settings.WebUploadUrl)) settings.UploadImages = false;
             return true;
         }
