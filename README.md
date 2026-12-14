@@ -196,8 +196,10 @@ required only for that download), generates the WiX source from `dist`, and link
 Windows Installer wizard. The resulting `PowerPOS-win-<version>.msi` is self-contained.
 
 Every build is published: the version in `version.json` is bumped (patch increments, and `1.0.99`
-becomes `1.1.0`), and the MSI, portable ZIP and source changes are committed and pushed to
-[github.com/powerplayx/PowerPOS-win](https://github.com/powerplayx/PowerPOS-win).
+becomes `1.1.0`), the MSI, portable ZIP and source changes are committed and pushed to
+[github.com/powerplayx/PowerPOS-win](https://github.com/powerplayx/PowerPOS-win), and
+`tools/publish-release.ps1` creates the `v<version>` tag and GitHub Release with the MSI and ZIP
+attached. Installers are git-ignored, so a release page is the only place they are published.
 
 Source layout:
 

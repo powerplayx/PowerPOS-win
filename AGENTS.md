@@ -12,8 +12,14 @@ Every recompile must also be uploaded to GitHub. After any build of this app:
 4. Update the version strings in `README.md`, then commit every changed file and push to
    `origin main` (<https://github.com/powerplayx/PowerPOS-win>) with the stored
    Git Credential Manager credential for the `powerplayx` account.
+5. Publish the GitHub release: run `tools/publish-release.ps1`. It creates the `v<version>`
+   tag at the release commit, creates the GitHub Release, and uploads the MSI and ZIP assets.
 
-Never leave a recompiled build uncommitted or unpushed.
+A build only counts as uploaded once the Releases page shows the new `v<version>` with both
+assets attached. Pushing commits or `version.json` alone does **not** create a release, and the
+installer/ZIP are git-ignored, so they never reach GitHub through a normal push.
+
+Never leave a recompiled build uncommitted, unpushed or without a published release.
 
 ## Build environment notes
 
