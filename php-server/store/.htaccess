@@ -1,0 +1,7 @@
+# Uploaded product photos. Keep them private-ish: no listing, no PHP execution.
+Options -Indexes
+php_flag engine off
+
+<FilesMatch "\.(?i:php|phtml|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>

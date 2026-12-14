@@ -293,6 +293,26 @@ namespace PowerPosWin
                 long runSecond = repo.NextBillRun(shop.Id);
                 Check("bill run number increases", runSecond == runFirst + 1, runFirst + "," + runSecond);
                 Check("bill run numbers are persisted", repo.NextBillRun(shop.Id) == runSecond + 1, "");
+
+                // Photo upload filename convention for the PHP endpoint.
+                Product webProduct = new Product();
+                webProduct.Barcode = "885100100010";
+                webProduct.Description = "Fresh Lime Soda";
+                webProduct.Unit = "glass";
+                webProduct.Qty = 46d;
+                webProduct.Price1 = 39d;
+                webProduct.Price2 = 45d;
+                webProduct.Price3 = 49d;
+                string webName = WebImageUploader.BuildFilename(webProduct);
+                Check("upload filename uses underscores", webName == "885100100010_Fresh Lime Soda_46_glass_39.00_45.00_49.00.jpg", webName);
+
+                Product webNoUnit = new Product();
+                webNoUnit.Barcode = "123";
+                webNoUnit.Description = "Test_Item Deluxe";
+                webNoUnit.Qty = 5d;
+                webNoUnit.Price1 = 10d;
+                string webName2 = WebImageUploader.BuildFilename(webNoUnit);
+                Check("upload filename keeps spaces and empty unit", webName2 == "123_Test Item Deluxe_5__10.00_0.00_0.00.jpg", webName2);
             }
             finally
             {

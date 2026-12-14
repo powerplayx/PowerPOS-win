@@ -311,6 +311,9 @@ namespace PowerPosWin
         public string User = "";
         public string Password = "";
         public bool RememberPassword;
+        public string WebUploadUrl = "";
+        public string WebUploadKey = "";
+        public bool UploadImages;
 
         public int EffectivePort { get { return Port > 0 ? Port : DefaultPort; } }
 
@@ -326,6 +329,9 @@ namespace PowerPosWin
             copy.User = User;
             copy.Password = Password;
             copy.RememberPassword = RememberPassword;
+            copy.WebUploadUrl = WebUploadUrl;
+            copy.WebUploadKey = WebUploadKey;
+            copy.UploadImages = UploadImages;
             return copy;
         }
     }

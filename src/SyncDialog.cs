@@ -27,7 +27,11 @@ namespace PowerPosWin
         private readonly TextField _password;
         private readonly ToggleSwitch _remember;
         private readonly Label _status;
+        private readonly TextField _webUrl;
+        private readonly TextField _webKey;
+        private readonly ToggleSwitch _uploadImages;
         private readonly FlatButton _testButton;
+        private readonly FlatButton _webTestButton;
         private readonly FlatButton _syncButton;
         private readonly BackgroundWorker _worker = new BackgroundWorker();
 
@@ -35,17 +39,19 @@ namespace PowerPosWin
 
         public SyncDialog(Repo repo, Shop shop, User user)
             : base("Upgrade - sync to online database",
-                   "Copy products, categories, sales and sale lines to MariaDB or PostgreSQL.",
-                   700, 620)
+                   "Copy products, categories, sales and sale lines, and optionally upload product photos.",
+                   700, 760)
         {
             _repo = repo;
             _shop = shop;
             _user = user;
 
             BuildFields(out _engine, out _host, out _port, out _database, out _userField, out _password, out _remember, out _status);
-            _testButton = AddFooterButton("Test connection", ButtonVariant.Outline, 168, delegate { TestConnection(); }, null);
-            _syncButton = AddFooterButton("Sync now", ButtonVariant.Primary, 150, delegate { RunSync(); }, IconKind.Upload);
-            AddFooterButton("Close", ButtonVariant.Outline, 104, delegate { Close(); }, null);
+            BuildWebFields(out _webUrl, out _webKey, out _uploadImages);
+            _testButton = AddFooterButton("Test connection", ButtonVariant.Outline, 150, delegate { TestConnection(); }, null);
+            _webTestButton = AddFooterButton("Test web", ButtonVariant.Outline, 118, delegate { TestWebUpload(); }, null);
+            _syncButton = AddFooterButton("Sync now", ButtonVariant.Primary, 140, delegate { RunSync(); }, IconKind.Upload);
+            AddFooterButton("Close", ButtonVariant.Outline, 96, delegate { Close(); }, null);
 
             _worker.WorkerReportsProgress = true;
             _worker.DoWork += delegate(object sender, DoWorkEventArgs e)
@@ -63,6 +69,9 @@ namespace PowerPosWin
             _userField.Text = saved.User;
             _remember.Checked = saved.RememberPassword;
             if (saved.RememberPassword) _password.Text = saved.Password;
+            _webUrl.Text = saved.WebUploadUrl;
+            _webKey.Text = saved.WebUploadKey;
+            _uploadImages.Checked = saved.UploadImages;
             _engine.SelectionChanged += delegate { _port.Text = DefaultPortText(); };
 
             Shown += delegate { LayoutBody(); _host.Focus(); };
@@ -90,7 +99,7 @@ namespace PowerPosWin
 
             Label hint = MakeLabel("", 8.2f, Theme.Muted, false);
             hint.Name = "engineHint";
-            hint.Text = "MariaDB default port 3306 · PostgreSQL default port 5432. Tables are created as pp_* on the server.";
+            hint.Text = "MariaDB default port 3306 · PostgreSQL default port 5432. Tables are created as pp_*; photos go to store/<shop>/<category>/.";
             Body.Controls.Add(hint);
 
             remember = new ToggleSwitch();
@@ -104,6 +113,26 @@ namespace PowerPosWin
             status.Name = "syncStatus";
             status.Font = Theme.Font(8.8f);
             Body.Controls.Add(status);
+        }
+
+        private void BuildWebFields(out TextField webUrl, out TextField webKey, out ToggleSwitch uploadImages)
+        {
+            Label section = MakeLabel("Product photos (optional) - upload to the web server", 8.8f, Theme.Muted, false);
+            section.Name = "webLabel";
+            Body.Controls.Add(section);
+
+            webUrl = Field("Photo upload URL (php-server/upload.php)", "", 420);
+            webUrl.Placeholder = "https://server/powerpos/php-server/upload.php";
+            webKey = Field("Photo upload key", "", 220);
+            webKey.Inner.UseSystemPasswordChar = true;
+
+            uploadImages = new ToggleSwitch();
+            uploadImages.AccessibleName = "Upload product photos";
+            uploadImages.Checked = true;
+            Body.Controls.Add(uploadImages);
+            Label uploadLabel = MakeLabel("Upload product photos when syncing", 9f, Theme.InkSoft, false);
+            uploadLabel.Name = "uploadLabel";
+            Body.Controls.Add(uploadLabel);
         }
 
         private void LayoutBody()
@@ -125,10 +154,19 @@ namespace PowerPosWin
             Control rememberLabel = Find("rememberLabel");
             if (rememberLabel != null) rememberLabel.SetBounds(left + 56, 212, width - 56, 28);
 
-            Control hint = Find("engineHint");
-            if (hint != null) hint.SetBounds(left, 252, width, 20);
+            Control webLabel = Find("webLabel");
+            if (webLabel != null) webLabel.SetBounds(left, 250, width, 18);
+            LayoutField("Photo upload URL (php-server/upload.php)", _webUrl, left, 268, 420);
+            LayoutField("Photo upload key", _webKey, left + 440, 268, width - 440);
 
-            _status.SetBounds(left, 280, width, Body.Height - 296);
+            _uploadImages.SetBounds(left, 340, 44, 24);
+            Control uploadLabel = Find("uploadLabel");
+            if (uploadLabel != null) uploadLabel.SetBounds(left + 56, 338, width - 56, 28);
+
+            Control hint = Find("engineHint");
+            if (hint != null) hint.SetBounds(left, 372, width, 20);
+
+            _status.SetBounds(left, 398, width, Body.Height - 414);
         }
 
         private TextField Field(string name, string value, int width)
@@ -188,6 +226,9 @@ namespace PowerPosWin
             settings.User = _userField.Text.Trim();
             settings.Password = _password.Text;
             settings.RememberPassword = _remember.Checked;
+            settings.WebUploadUrl = _webUrl.Text.Trim();
+            settings.WebUploadKey = _webKey.Text;
+            settings.UploadImages = _uploadImages.Checked;
             int port;
             if (int.TryParse(_port.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port) && port > 0 && port < 65536)
                 settings.Port = port;
@@ -207,6 +248,16 @@ namespace PowerPosWin
             }, false);
         }
 
+        private void TestWebUpload()
+        {
+            if (_busy) return;
+            SyncSettings settings = ReadSettings();
+            StartWork("Testing photo upload…", delegate
+            {
+                return WebImageUploader.Ping(settings.WebUploadUrl, settings.WebUploadKey);
+            }, false);
+        }
+
         private void RunSync()
         {
             if (_busy) return;
@@ -215,7 +266,15 @@ namespace PowerPosWin
             StartWork("Syncing…", delegate
             {
                 SyncResult result = OnlineSync.Run(_repo, _shop, settings, Log);
-                return result.Message;
+                string message = result.Message;
+                if (settings.UploadImages && !string.IsNullOrEmpty(settings.WebUploadUrl))
+                {
+                    Log("Uploading product photos…");
+                    WebUploadResult upload = WebImageUploader.Upload(settings, _shop,
+                        _repo.GetCategories(_shop.Id), _repo.GetProducts(_shop.Id), Log);
+                    message = message + " " + upload.Message;
+                }
+                return message;
             }, true);
         }
 
@@ -223,6 +282,7 @@ namespace PowerPosWin
         {
             _busy = true;
             _testButton.Enabled = false;
+            _webTestButton.Enabled = false;
             _syncButton.Enabled = false;
             Cursor = Cursors.WaitCursor;
             Log(label);
@@ -240,6 +300,7 @@ namespace PowerPosWin
             _busy = false;
             Cursor = Cursors.Default;
             _testButton.Enabled = true;
+            _webTestButton.Enabled = true;
             _syncButton.Enabled = true;
             if (e.Error != null)
             {
@@ -277,6 +338,7 @@ namespace PowerPosWin
         private static SyncSettings LoadSettings()
         {
             SyncSettings settings = new SyncSettings();
+            settings.UploadImages = true;
             try
             {
                 if (!File.Exists(SettingsPath)) return settings;
@@ -296,6 +358,17 @@ namespace PowerPosWin
                     else if (key == "database") settings.Database = value;
                     else if (key == "user") settings.User = value;
                     else if (key == "remember") settings.RememberPassword = value == "1";
+                    else if (key == "web_url") settings.WebUploadUrl = value;
+                    else if (key == "upload_images") settings.UploadImages = value == "1";
+                    else if (key == "web_key" && value.Length > 0)
+                    {
+                        try
+                        {
+                            byte[] data = ProtectedData.Unprotect(Convert.FromBase64String(value), null, DataProtectionScope.CurrentUser);
+                            settings.WebUploadKey = Encoding.UTF8.GetString(data);
+                        }
+                        catch (Exception) { settings.WebUploadKey = ""; }
+                    }
                     else if (key == "password" && value.Length > 0)
                     {
                         try
@@ -323,6 +396,13 @@ namespace PowerPosWin
                 builder.AppendLine("database=" + settings.Database);
                 builder.AppendLine("user=" + settings.User);
                 builder.AppendLine("remember=" + (settings.RememberPassword ? "1" : "0"));
+                builder.AppendLine("web_url=" + settings.WebUploadUrl);
+                builder.AppendLine("upload_images=" + (settings.UploadImages ? "1" : "0"));
+                if (!string.IsNullOrEmpty(settings.WebUploadKey))
+                {
+                    byte[] data = ProtectedData.Protect(Encoding.UTF8.GetBytes(settings.WebUploadKey), null, DataProtectionScope.CurrentUser);
+                    builder.AppendLine("web_key=" + Convert.ToBase64String(data));
+                }
                 if (settings.RememberPassword && !string.IsNullOrEmpty(settings.Password))
                 {
                     byte[] data = ProtectedData.Protect(Encoding.UTF8.GetBytes(settings.Password), null, DataProtectionScope.CurrentUser);
