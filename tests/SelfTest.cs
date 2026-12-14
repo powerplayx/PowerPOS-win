@@ -287,6 +287,12 @@ namespace PowerPosWin
                 Check("scan preference saved as barcode", File.ReadAllText(scanPreference).Trim() == "barcode", "");
                 ScanDisplay.Reset();
                 Check("scan preference restored as barcode", !ScanDisplay.ShowQr, "");
+
+                // Bill note running numbers: every new order reserves a fresh number.
+                long runFirst = repo.NextBillRun(shop.Id);
+                long runSecond = repo.NextBillRun(shop.Id);
+                Check("bill run number increases", runSecond == runFirst + 1, runFirst + "," + runSecond);
+                Check("bill run numbers are persisted", repo.NextBillRun(shop.Id) == runSecond + 1, "");
             }
             finally
             {

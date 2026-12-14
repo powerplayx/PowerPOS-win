@@ -13,7 +13,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 - **Code 128 barcodes and QR** — product cards and the enlarged scan view draw standard Code 128 with quiet zones. In the scan view you can switch the product code between Code 128 bars and a QR code; the choice is remembered for the next scan.
 - **Collapsible menu** — the topbar chevron shows or hides the left navigation; the register expands to use the full window.
 - **Step colours** — Hold and Order more are blue, Print is purple, Charge is orange, Complete sale is green and Cancel is red.
-- **Bill note** — every new order starts with **Bill #runno**; a resumed held bill shows its saved note in a large box beside **Point of Sale**. The note clears when the bill is held, sold or cleared.
+- **Bill note** — every new order starts with **Bill #runno**; the run number advances with every new order, so blank notes become Bill #1, Bill #2, … A resumed held bill shows its saved note in a large box beside **Point of Sale**. The note clears when the bill is held, sold or cleared.
 - **Login** — the sign-in screen shows the installed app version.
 - **Register** — product grid with photos displayed fully (contained, not cropped), live stock badges, category chips, search and barcode scanning. Add an item with one click on its **+** button or a double-click on its picture.
 - **Product editing** — administrators/managers can add products or edit description, barcode, category, unit, all three prices, cost, stock, low-stock level and the product photo. Choose a JPG, PNG or BMP in the editor to upload or replace the picture; the previous stored file is deleted unless another product shares it. Use **Manage products → Add product**, or hover a product card and click the pencil.
@@ -41,7 +41,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 
 ## Install with the MSI (recommended)
 
-`PowerPOS-win-1.0.21.msi` is a standard Windows Installer package. Double-click it and approve the UAC
+`PowerPOS-win-1.0.22.msi` is a standard Windows Installer package. Double-click it and approve the UAC
 prompt; the installer wizard then installs to **`C:\Program Files\PowerPOS`**, creating that folder if
 it does not exist.
 
@@ -59,13 +59,13 @@ cleanest upgrade path.
 Silent deployment from an elevated command prompt:
 
 ```bat
-msiexec /i "PowerPOS-win-1.0.21.msi" /qn
+msiexec /i "PowerPOS-win-1.0.22.msi" /qn
 ```
 
 Uninstall from **Apps & features**, or silently with:
 
 ```bat
-msiexec /x "PowerPOS-win-1.0.21.msi" /qn
+msiexec /x "PowerPOS-win-1.0.22.msi" /qn
 ```
 
 Windows Installer handles the Program Files permissions itself, so there is no custom extraction step
@@ -79,7 +79,7 @@ that can fail after copying files.
 
 ## Run it without installing
 
-Extract `PowerPOS-win-1.0.21.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
+Extract `PowerPOS-win-1.0.22.zip`, keep `assets` and `seed` next to `PowerPOS win.exe`, and double-click it.
 
 Sign in with one of the demo accounts:
 
@@ -186,7 +186,7 @@ The project compiles with the C# compiler that ships with Windows — no SDK, Nu
 ```powershell
 cd PowerPOS-Win
 powershell -ExecutionPolicy Bypass -File build.ps1        # builds dist\PowerPOS win.exe + assets + seed
-powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.21.msi with WiX
+powershell -ExecutionPolicy Bypass -File build-msi.ps1    # builds PowerPOS-win-1.0.22.msi with WiX
 powershell -ExecutionPolicy Bypass -File build.ps1 -Test  # also builds tests\SelfTest.exe
 .\tests\SelfTest.exe                                      # 79 data-layer checks
 ```
@@ -224,6 +224,8 @@ lib/QRCoder.dll      MIT QR encoder bundled with the app
 build-msi.ps1        generates WiX source from dist and builds the MSI
 tools/ui-smoke.ps1   automated end-to-end UI smoke test (UI Automation)
 tools/ui-product-photo-check.ps1  uploads, replaces and removes a product photo through the editor
+tools/ui-scan-code-check.ps1  switches the scan view between Code 128 and QR
+tools/ui-bill-note-check.ps1  holds two blank-note bills and checks Bill #1 / Bill #2
 tests/SelfTest.cs    parser, totals, database, hold/resume and checkout tests
 ```
 
@@ -236,7 +238,7 @@ Design tokens (colours, radii, typography) are taken from the PHP app's `assets/
 - **Unexpected error** — check `error.log` in the data folder; the app also shows the path.
 - **MSI installation blocked** — approve the UAC prompt (Program Files requires administrator rights).
   If an older **PowerPOS win** entry exists in Apps & features, uninstall it first. For diagnostics:
-  `msiexec /i "PowerPOS-win-1.0.21.msi" /l*v msi.log`.
+  `msiexec /i "PowerPOS-win-1.0.22.msi" /l*v msi.log`.
 - **Receipt prints on the wrong paper** — the receipt is laid out for 80 mm thermal paper;
   set your receipt printer as the Windows default printer before clicking Print.
 - **Forgot the demo password** — the seed accounts are fixed; for a production shop, replace the

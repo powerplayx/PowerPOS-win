@@ -53,6 +53,7 @@ namespace PowerPosWin
         private string _searchText = "";
         private double _discount;
         private string _cartNote = "";
+        private long _cartRunNumber;
 
         public Action<string, ToastKind> Notify;
         public event EventHandler DataChanged;
@@ -775,7 +776,7 @@ namespace PowerPosWin
             }
             if (_cartNote.Trim().Length == 0)
             {
-                _cartNote = "Bill #" + _repo.NextBillNumber(_shop.Id).ToString();
+                _cartNote = StartBillNote();
             }
             RebuildCartRows();
             if (DataChanged != null) DataChanged(this, EventArgs.Empty);
@@ -896,6 +897,13 @@ namespace PowerPosWin
             PreSaleBillRenderer.Print(FindForm(), bill);
         }
 
+        /// <summary>Reserve a fresh running number for the bill note, e.g. "Bill #12".</summary>
+        private string StartBillNote()
+        {
+            _cartRunNumber = _repo.NextBillRun(_shop.Id);
+            return "Bill #" + _cartRunNumber.ToString();
+        }
+
         private void ClearCart(bool confirm)
         {
             if (_cart.Count == 0) return;
@@ -913,6 +921,7 @@ namespace PowerPosWin
             _cart.Clear();
             _discount = 0d;
             _cartNote = "";
+            _cartRunNumber = 0;
             _discountField.Text = "";
             RebuildCartRows();
             if (DataChanged != null) DataChanged(this, EventArgs.Empty);
@@ -1000,6 +1009,7 @@ namespace PowerPosWin
                     }
                     _cart.Clear();
                     _cartNote = "";
+                    _cartRunNumber = 0;
                     _discount = 0d;
                     _discountField.Text = "";
                 }
@@ -1036,6 +1046,7 @@ namespace PowerPosWin
                 }
                 _cart.Clear();
                 _cartNote = "";
+                _cartRunNumber = 0;
                 _discount = 0d;
                 _discountField.Text = "";
             }
@@ -1080,7 +1091,8 @@ namespace PowerPosWin
             _cart.Clear();
             _cart.AddRange(lines);
             _cartNote = bill.Note == null ? "" : bill.Note.Trim();
-            if (_cartNote.Length == 0) _cartNote = "Bill #" + _repo.NextBillNumber(_shop.Id).ToString();
+            _cartRunNumber = 0;
+            if (_cartNote.Length == 0) _cartNote = StartBillNote();
             _discount = bill.Discount;
             _discountField.Text = bill.Discount > 0d ? Money.Value(bill.Discount) : "";
             RebuildCartRows();
@@ -1097,10 +1109,17 @@ namespace PowerPosWin
                 try
                 {
                     OrderTotals totals = ComputeTotals();
-                    _repo.HoldBill(_shop.Id, _user.Id, _tier, _cart, totals.Discount, dialog.Note, DateTime.Now);
+                    string note = (dialog.Note ?? "").Trim();
+                    if (note.Length == 0)
+                    {
+                        // A blank short note still gets a running bill number.
+                        note = _cartRunNumber > 0 ? "Bill #" + _cartRunNumber.ToString() : StartBillNote();
+                    }
+                    _repo.HoldBill(_shop.Id, _user.Id, _tier, _cart, totals.Discount, note, DateTime.Now);
                     _cart.Clear();
                     _discount = 0d;
                     _cartNote = "";
+                    _cartRunNumber = 0;
                     _discountField.Text = "";
                     RebuildCartRows();
                     RefreshPending();
@@ -1129,6 +1148,7 @@ namespace PowerPosWin
                 _cart.Clear();
                 _discount = 0d;
                 _cartNote = "";
+                _cartRunNumber = 0;
                 _discountField.Text = "";
                 RebuildCartRows();
                 LoadCatalog();

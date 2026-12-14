@@ -169,6 +169,11 @@ CREATE TABLE IF NOT EXISTS sale_counters (
   last_number INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (shop_id, sale_date)
 );
+CREATE TABLE IF NOT EXISTS bill_runs (
+  shop_id INTEGER PRIMARY KEY,
+  last_number INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS pending_bills (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
@@ -907,6 +912,32 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
                 "SELECT COALESCE(last_number, 0) + 1 FROM sale_counters WHERE shop_id = ? AND sale_date = ?",
                 shopId, today);
             return sequence <= 0 ? 1 : sequence;
+        }
+
+        /// <summary>
+        /// Reserve the next running bill number used for the short note of a new
+        /// order. Unlike <see cref="NextBillNumber"/> this always advances the
+        /// counter, so every held bill with a blank note gets its own number.
+        /// </summary>
+        public long NextBillRun(long shopId)
+        {
+            string now = Now();
+            int updated = _db.Execute("UPDATE bill_runs SET last_number = last_number + 1, updated_at = ? WHERE shop_id = ?",
+                now, shopId);
+            if (updated == 0)
+            {
+                try
+                {
+                    _db.Execute("INSERT INTO bill_runs (shop_id, last_number, updated_at) VALUES (?, 1, ?)", shopId, now);
+                    return 1;
+                }
+                catch (DataException)
+                {
+                    // Another writer created the row first; increment it instead.
+                    _db.Execute("UPDATE bill_runs SET last_number = last_number + 1, updated_at = ? WHERE shop_id = ?", now, shopId);
+                }
+            }
+            return _db.ScalarLong("SELECT last_number FROM bill_runs WHERE shop_id = ?", shopId);
         }
 
         public DayStats GetDayStats(long shopId)
