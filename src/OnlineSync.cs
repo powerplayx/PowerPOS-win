@@ -24,7 +24,7 @@ namespace PowerPosWin
             }
         }
 
-        public static SyncResult Run(Repo repo, Shop shop, SyncSettings settings, Action<string> progress)
+        public static SyncResult Run(Repo repo, Shop shop, SyncSettings settings, Action<string> progress, Action<int> percent = null)
         {
             if (repo == null) throw new DataException("Local database is not available.");
             if (shop == null) throw new DataException("Shop is not loaded.");
@@ -35,6 +35,7 @@ namespace PowerPosWin
 
             SyncResult result = new SyncResult();
             _postgres = settings.Engine == SyncEngine.PostgreSql;
+            Report(percent, 2);
             List<Category> categories = repo.GetCategories(shop.Id);
             List<Product> products = repo.GetProducts(shop.Id);
             List<SaleExport> sales = repo.GetSalesForSync(shop.Id);
@@ -44,6 +45,7 @@ namespace PowerPosWin
             {
                 connection.Open();
                 result.ServerVersion = connection.ServerVersion ?? "";
+                Report(percent, 8);
                 if (progress != null) progress("Connected — " + EngineName(settings.Engine) + " " + result.ServerVersion);
 
                 bool pg = settings.Engine == SyncEngine.PostgreSql;
@@ -53,20 +55,24 @@ namespace PowerPosWin
                     command.CommandTimeout = 60;
                     command.ExecuteNonQuery();
                 }
+                Report(percent, 12);
                 if (progress != null) progress("Online tables are ready (pp_shops, pp_categories, pp_products, pp_sales, pp_sale_items).");
 
                 using (DbTransaction transaction = connection.BeginTransaction())
                 {
                     UpsertShop(connection, transaction, shop, pg);
+                    Report(percent, 15);
                     result.Categories = SyncCategories(connection, transaction, shop, categories, pg);
+                    Report(percent, 20);
                     if (progress != null) progress("Categories: " + result.Categories);
-                    result.Products = SyncProducts(connection, transaction, shop, products, pg, progress);
+                    result.Products = SyncProducts(connection, transaction, shop, products, pg, progress, percent);
                     if (progress != null) progress("Products: " + result.Products);
-                    result.Sales = SyncSales(connection, transaction, shop, sales, pg, progress, out result.SaleItems);
+                    result.Sales = SyncSales(connection, transaction, shop, sales, pg, progress, percent, out result.SaleItems);
                     if (progress != null) progress("Sales: " + result.Sales + " with " + result.SaleItems + " line(s)");
                     transaction.Commit();
                 }
             }
+            Report(percent, 75);
             result.Ok = true;
             result.Message = "Synced " + result.Products + " products, " + result.Categories + " categories, " +
                              result.Sales + " sales (" + result.SaleItems + " lines).";
@@ -214,7 +220,7 @@ namespace PowerPosWin
         }
 
         private static int SyncProducts(DbConnection connection, DbTransaction transaction, Shop shop,
-            List<Product> products, bool pg, Action<string> progress)
+            List<Product> products, bool pg, Action<string> progress, Action<int> percent)
         {
             int count = 0;
             foreach (Product product in products)
@@ -230,12 +236,13 @@ namespace PowerPosWin
                 Execute(connection, transaction, sql);
                 count++;
                 if (progress != null && count % 25 == 0) progress("Products: " + count + " / " + products.Count);
+                Report(percent, 20 + (int)(35d * count / Math.Max(1, products.Count)));
             }
             return count;
         }
 
         private static int SyncSales(DbConnection connection, DbTransaction transaction, Shop shop,
-            List<SaleExport> sales, bool pg, Action<string> progress, out int itemCount)
+            List<SaleExport> sales, bool pg, Action<string> progress, Action<int> percent, out int itemCount)
         {
             int count = 0;
             itemCount = 0;
@@ -265,8 +272,17 @@ namespace PowerPosWin
                 }
                 count++;
                 if (progress != null && count % 25 == 0) progress("Sales: " + count + " / " + sales.Count);
+                Report(percent, 55 + (int)(20d * count / Math.Max(1, sales.Count)));
             }
             return count;
+        }
+
+        private static void Report(Action<int> percent, int value)
+        {
+            if (percent == null) return;
+            if (value < 0) value = 0;
+            if (value > 100) value = 100;
+            percent(value);
         }
 
         // ---------------------------------------------------------- helpers ----

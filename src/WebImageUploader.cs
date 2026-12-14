@@ -64,7 +64,7 @@ namespace PowerPosWin
         }
 
         public static WebUploadResult Upload(SyncSettings settings, Shop shop, IList<Category> categories,
-            IList<Product> products, Action<string> progress)
+            IList<Product> products, Action<string> progress, Action<int> percent = null)
         {
             WebUploadResult result = new WebUploadResult();
             if (settings == null) throw new DataException("Connection settings are missing.");
@@ -86,6 +86,7 @@ namespace PowerPosWin
                 if (product != null && !string.IsNullOrEmpty(product.ImagePath)) withPhoto.Add(product);
             }
             if (progress != null) progress("Photos: " + withPhoto.Count + " product photo(s) to upload");
+            if (percent != null) percent(76);
 
             int done = 0;
             foreach (Product product in withPhoto)
@@ -113,6 +114,7 @@ namespace PowerPosWin
                     Dictionary<string, object> map = Json.Decode(json) as Dictionary<string, object>;
                     bool skipped = map != null && "True".Equals(Json.Str(map, "skipped", "false"), StringComparison.OrdinalIgnoreCase);
                     if (skipped) result.Skipped++; else result.Uploaded++;
+                    if (percent != null) percent(76 + (int)(23d * done / Math.Max(1, withPhoto.Count)));
                     if (progress != null && (done % 10 == 0 || done == withPhoto.Count))
                         progress("Photos: " + done + " / " + withPhoto.Count + " (" + result.Uploaded + " uploaded, " + result.Skipped + " unchanged)");
                 }

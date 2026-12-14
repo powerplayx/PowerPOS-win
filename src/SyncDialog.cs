@@ -26,7 +26,8 @@ namespace PowerPosWin
         private readonly TextField _userField;
         private readonly TextField _password;
         private readonly ToggleSwitch _remember;
-        private readonly Label _status;
+        private readonly TextBox _logBox;
+        private readonly ProgressBar _progress;
         private readonly TextField _webUrl;
         private readonly TextField _webKey;
         private readonly ToggleSwitch _uploadImages;
@@ -46,8 +47,15 @@ namespace PowerPosWin
             _shop = shop;
             _user = user;
 
-            BuildFields(out _engine, out _host, out _port, out _database, out _userField, out _password, out _remember, out _status);
+            BuildFields(out _engine, out _host, out _port, out _database, out _userField, out _password, out _remember);
             BuildWebFields(out _webUrl, out _webKey, out _uploadImages);
+            _logBox = BuildLogBox();
+            _progress = new ProgressBar();
+            _progress.Minimum = 0;
+            _progress.Maximum = 100;
+            _progress.Value = 0;
+            _progress.Visible = false;
+            Body.Controls.Add(_progress);
             _testButton = AddFooterButton("Test connection", ButtonVariant.Outline, 150, delegate { TestConnection(); }, null);
             _webTestButton = AddFooterButton("Test web", ButtonVariant.Outline, 118, delegate { TestWebUpload(); }, null);
             _syncButton = AddFooterButton("Sync now", ButtonVariant.Primary, 140, delegate { RunSync(); }, IconKind.Upload);
@@ -71,7 +79,7 @@ namespace PowerPosWin
             if (saved.RememberPassword) _password.Text = saved.Password;
             _webUrl.Text = saved.WebUploadUrl;
             _webKey.Text = saved.WebUploadKey;
-            _uploadImages.Checked = saved.UploadImages;
+            _uploadImages.Checked = saved.UploadImages && saved.WebUploadUrl.Length > 0;
             _engine.SelectionChanged += delegate { _port.Text = DefaultPortText(); };
 
             Shown += delegate { LayoutBody(); _host.Focus(); };
@@ -79,7 +87,7 @@ namespace PowerPosWin
         }
 
         private void BuildFields(out DropdownField engine, out TextField host, out TextField port,
-            out TextField database, out TextField userField, out TextField password, out ToggleSwitch remember, out Label status)
+            out TextField database, out TextField userField, out TextField password, out ToggleSwitch remember)
         {
             Label engineLabel = MakeLabel("Engine", 8.8f, Theme.Muted, false);
             engineLabel.Name = "engineLabel";
@@ -108,11 +116,22 @@ namespace PowerPosWin
             Label rememberLabel = MakeLabel("Remember password on this computer", 9f, Theme.InkSoft, false);
             rememberLabel.Name = "rememberLabel";
             Body.Controls.Add(rememberLabel);
+        }
 
-            status = MakeLabel("Fill in the server details, then test the connection.", 8.8f, Theme.Muted, false);
-            status.Name = "syncStatus";
-            status.Font = Theme.Font(8.8f);
-            Body.Controls.Add(status);
+        private TextBox BuildLogBox()
+        {
+            TextBox box = new TextBox();
+            box.Multiline = true;
+            box.ReadOnly = true;
+            box.ScrollBars = ScrollBars.Vertical;
+            box.WordWrap = true;
+            box.BorderStyle = BorderStyle.FixedSingle;
+            box.BackColor = Theme.SurfaceSoft;
+            box.ForeColor = Theme.Ink;
+            box.Font = Theme.Font(8.6f);
+            box.Text = "Fill in the server details, then test the connection.";
+            Body.Controls.Add(box);
+            return box;
         }
 
         private void BuildWebFields(out TextField webUrl, out TextField webKey, out ToggleSwitch uploadImages)
@@ -166,7 +185,8 @@ namespace PowerPosWin
             Control hint = Find("engineHint");
             if (hint != null) hint.SetBounds(left, 372, width, 20);
 
-            _status.SetBounds(left, 398, width, Body.Height - 414);
+            _progress.SetBounds(left, 396, width, 14);
+            _logBox.SetBounds(left, 418, width, Body.Height - 432);
         }
 
         private TextField Field(string name, string value, int width)
@@ -235,9 +255,43 @@ namespace PowerPosWin
             return settings;
         }
 
+        public bool Synced { get; private set; }
+
+        private bool Warn(string message, Control field)
+        {
+            Log("Warning: " + message);
+            MessageBox.Show(FindForm(), message, "Upgrade", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (field != null) field.Focus();
+            return false;
+        }
+
+        private bool ValidateDatabase()
+        {
+            if (_host.Text.Trim().Length == 0) return Warn("Enter the server host (IP address or name).", _host);
+            int port;
+            string portText = _port.Text.Trim();
+            if (portText.Length > 0 && (!int.TryParse(portText, NumberStyles.Integer, CultureInfo.InvariantCulture, out port) || port < 1 || port > 65535))
+                return Warn("The port must be a number between 1 and 65535.", _port);
+            if (_database.Text.Trim().Length == 0) return Warn("Enter the database name.", _database);
+            if (_userField.Text.Trim().Length == 0) return Warn("Enter the database user.", _userField);
+            return true;
+        }
+
+        private bool ValidateWebUpload()
+        {
+            if (_webUrl.Text.Trim().Length == 0)
+                return Warn("Enter the photo upload URL (…/php-server/upload.php).", _webUrl);
+            if (!_webUrl.Text.Trim().StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return Warn("The photo upload URL must start with http:// or https://.", _webUrl);
+            if (_webKey.Text.Length == 0)
+                return Warn("Enter the photo upload key from php-server/config.php.", _webKey);
+            return true;
+        }
+
         private void TestConnection()
         {
             if (_busy) return;
+            if (!ValidateDatabase()) return;
             SyncSettings settings = ReadSettings();
             StartWork("Testing connection…", delegate
             {
@@ -251,6 +305,7 @@ namespace PowerPosWin
         private void TestWebUpload()
         {
             if (_busy) return;
+            if (!ValidateWebUpload()) return;
             SyncSettings settings = ReadSettings();
             StartWork("Testing photo upload…", delegate
             {
@@ -261,21 +316,39 @@ namespace PowerPosWin
         private void RunSync()
         {
             if (_busy) return;
+            if (!ValidateDatabase()) return;
+            if (_uploadImages.Checked && !ValidateWebUpload()) return;
             SyncSettings settings = ReadSettings();
             try { SaveSettings(settings); } catch (Exception) { }
             StartWork("Syncing…", delegate
             {
-                SyncResult result = OnlineSync.Run(_repo, _shop, settings, Log);
+                SyncResult result = OnlineSync.Run(_repo, _shop, settings, Log, ReportProgress);
                 string message = result.Message;
                 if (settings.UploadImages && !string.IsNullOrEmpty(settings.WebUploadUrl))
                 {
                     Log("Uploading product photos…");
                     WebUploadResult upload = WebImageUploader.Upload(settings, _shop,
-                        _repo.GetCategories(_shop.Id), _repo.GetProducts(_shop.Id), Log);
+                        _repo.GetCategories(_shop.Id), _repo.GetProducts(_shop.Id), Log, ReportProgress);
                     message = message + " " + upload.Message;
                 }
+                Synced = true;
+                SyncStatus.MarkSuccess(message);
+                ReportProgress(100);
                 return message;
             }, true);
+        }
+
+        private void ReportProgress(int value)
+        {
+            if (_progress == null) return;
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action<int>(ReportProgress), value);
+                return;
+            }
+            if (value < 0) value = 0;
+            if (value > 100) value = 100;
+            _progress.Value = value;
         }
 
         private void StartWork(string label, Func<string> work, bool sync)
@@ -284,6 +357,8 @@ namespace PowerPosWin
             _testButton.Enabled = false;
             _webTestButton.Enabled = false;
             _syncButton.Enabled = false;
+            _progress.Visible = true;
+            _progress.Value = 0;
             Cursor = Cursors.WaitCursor;
             Log(label);
             _worker.RunWorkerAsync(new WorkItem { Work = work, Sync = sync });
@@ -302,6 +377,7 @@ namespace PowerPosWin
             _testButton.Enabled = true;
             _webTestButton.Enabled = true;
             _syncButton.Enabled = true;
+            _progress.Visible = false;
             if (e.Error != null)
             {
                 Log("Failed: " + e.Error.Message);
@@ -315,7 +391,7 @@ namespace PowerPosWin
                 Log("Upgrade finished. The online database now holds this shop's data.");
         }
 
-        /// <summary>Append a line to the status box (thread-safe).</summary>
+        /// <summary>Append a line to the scrollable log box (thread-safe) and keep the newest line visible.</summary>
         private void Log(string message)
         {
             if (string.IsNullOrEmpty(message)) return;
@@ -324,8 +400,9 @@ namespace PowerPosWin
                 BeginInvoke(new Action<string>(Log), message);
                 return;
             }
-            _status.Text = (_status.Text.Length == 0 ? "" : _status.Text + "\r\n") +
-                DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + message;
+            _logBox.AppendText("\r\n" + DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  " + message);
+            _logBox.SelectionStart = _logBox.TextLength;
+            _logBox.ScrollToCaret();
         }
 
         // ---------------------------------------------------------- settings ---

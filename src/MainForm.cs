@@ -33,6 +33,8 @@ namespace PowerPosWin
         private bool _maximized;
         private bool _sidebarVisible = true;
         private IconButton _sidebarToggle;
+        private IconButton _syncBadge;
+        private ToolTip _toolTip;
         private Rectangle _restoreBounds;
 
         public bool LogoutRequested { get; private set; }
@@ -99,6 +101,17 @@ namespace PowerPosWin
             _topbar.Controls.Add(minimize);
             minimize.Name = "windowMinimize";
 
+            _syncBadge = new IconButton();
+            _syncBadge.Icon = IconKind.Check;
+            _syncBadge.IconColor = Theme.Green;
+            _syncBadge.Size = new Size(34, 34);
+            _syncBadge.Visible = false;
+            _syncBadge.Name = "syncBadge";
+            _syncBadge.AccessibleName = "Online sync status";
+            _syncBadge.Click += delegate { OpenUpgrade(); };
+            _topbar.Controls.Add(_syncBadge);
+            _toolTip = new ToolTip();
+
             _pos = new PosView(_repo, _shop, _user);
             _pos.Notify = delegate(string message, ToastKind kind) { _toast.Show(this, message, kind); };
             _pos.DataChanged += delegate { UpdateChrome(); };
@@ -118,6 +131,8 @@ namespace PowerPosWin
                 LayoutChrome();
                 _pos.FocusSearch();
                 _sidebar.SetActive(NavSection.Register);
+                SyncStatus.Refresh();
+                UpdateSyncBadge();
                 UpdateChrome();
             };
             KeyDown += MainKeyDown;
@@ -138,6 +153,7 @@ namespace PowerPosWin
             {
                 if (control.Name == "windowClose") control.Location = new Point(_topbar.Width - 44, 20);
                 if (control.Name == "windowMinimize") control.Location = new Point(_topbar.Width - 82, 20);
+                if (control.Name == "syncBadge") control.Location = new Point(_topbar.Width - 556, 20);
             }
             if (_toast != null) _toast.BringToFront();
         }
@@ -276,6 +292,21 @@ namespace PowerPosWin
             {
                 ModalHost.Show(this, dialog);
             }
+            UpdateSyncBadge();
+        }
+
+        /// <summary>Show the green sync check on the top bar when the last sync succeeded.</summary>
+        private void UpdateSyncBadge()
+        {
+            if (_syncBadge == null) return;
+            SyncStatus.Refresh();
+            bool ok = SyncStatus.LastSuccess.HasValue && _user.IsAdmin;
+            _syncBadge.Visible = ok;
+            if (!ok) return;
+            string tip = SyncStatus.Label;
+            if (!string.IsNullOrEmpty(SyncStatus.Message)) tip += "\n" + SyncStatus.Message;
+            _toolTip.SetToolTip(_syncBadge, tip);
+            _syncBadge.AccessibleName = "Online sync OK — " + SyncStatus.Label;
         }
 
         private void OpenSettings()
