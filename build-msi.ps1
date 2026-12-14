@@ -15,6 +15,15 @@ $dist = Join-Path $root 'dist'
 $appExe = Join-Path $dist 'PowerPOS win.exe'
 if (-not (Test-Path $appExe)) { throw 'dist\PowerPOS win.exe not found.' }
 
+# Ship the PHP upload endpoint and report with the app (and in the portable ZIP).
+$phpServerSource = Join-Path $root 'php-server'
+$phpServerDist = Join-Path $dist 'php-server'
+if (Test-Path $phpServerSource) {
+    if (Test-Path $phpServerDist) { Remove-Item $phpServerDist -Recurse -Force }
+    Copy-Item $phpServerSource $phpServerDist -Recurse -Force
+    Write-Host 'php-server copied to dist'
+}
+
 $wix = Join-Path $root 'build\wix'
 if (-not (Test-Path (Join-Path $wix 'candle.exe'))) {
     $zip = Join-Path $root 'build\wix314-binaries.zip'
@@ -113,6 +122,31 @@ if ($categories) {
         }
         Add '            </Directory>'
         $ci++
+    }
+    Add '          </Directory>'
+}
+
+# php-server/<files> + php-server/store/<files>
+if (Test-Path $phpServerDist) {
+    Add '          <Directory Id="PhpServerDir" Name="php-server">'
+    foreach ($f in Get-ChildItem $phpServerDist -File) {
+        $script:fileIndex++
+        $fid = 'File{0:D4}' -f $script:fileIndex
+        $cid = 'Comp{0:D4}' -f $script:fileIndex
+        Add ('            <Component Id="' + $cid + '" Guid="*"><File Id="' + $fid + '" Source="' + (XmlEscape $f.FullName) + '" KeyPath="yes" /></Component>')
+        [void]$componentRefs.Add($cid)
+    }
+    $phpStoreDir = Join-Path $phpServerDist 'store'
+    if (Test-Path $phpStoreDir) {
+        Add '            <Directory Id="PhpStoreDir" Name="store">'
+        foreach ($f in Get-ChildItem $phpStoreDir -File) {
+            $script:fileIndex++
+            $fid = 'File{0:D4}' -f $script:fileIndex
+            $cid = 'Comp{0:D4}' -f $script:fileIndex
+            Add ('              <Component Id="' + $cid + '" Guid="*"><File Id="' + $fid + '" Source="' + (XmlEscape $f.FullName) + '" KeyPath="yes" /></Component>')
+            [void]$componentRefs.Add($cid)
+        }
+        Add '            </Directory>'
     }
     Add '          </Directory>'
 }
