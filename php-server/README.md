@@ -39,6 +39,43 @@ location ~* /php-server/store/.*\.(php|phtml|phar)$ { deny all; }
 location ~* /php-server/config\.php$ { deny all; }
 ```
 
+## Online report
+
+`report.php` is a read-only dashboard for the data pushed by **Upgrade → Sync**
+(the `pp_*` tables). It works with MariaDB and PostgreSQL.
+
+1. Copy `report.php` and `report-config.php` next to `upload.php`.
+2. Edit `report-config.php`:
+   - `db_driver` — `mysql` (MariaDB/MySQL) or `pgsql` (PostgreSQL).
+   - `db_host`, `db_port`, `db_name`, `db_user`, `db_password` — the same
+     database the Windows app syncs to.
+   - `access_password` — a password for the page; **change it** before
+     publishing. `trusted_ips` can whitelist addresses instead.
+   - Every value can also come from environment variables (`PP_DB_HOST`,
+     `PP_DB_NAME`, `PP_DB_USER`, `PP_DB_PASSWORD`, `PP_REPORT_PASSWORD`, …),
+     which keeps credentials out of the web root.
+3. Open `report.php` in a browser and sign in.
+
+What the page shows for the selected shop and period (7 / 30 / 90 days or all
+time):
+
+- revenue, bills, average bill, items sold, products, stock value, low-stock count;
+- sales by day and payment mix with bars;
+- top products by revenue, category stock summary;
+- low-stock list and the 20 most recent sales;
+- the last sync time reported by the Windows app.
+
+It is read-only (only `SELECT` queries), has a print stylesheet, and refuses to
+run until the password is correct. `report-config.php` is denied by
+`.htaccess`; under nginx add:
+
+```nginx
+location ~* /php-server/(config|report-config)\.php$ { deny all; }
+```
+
+> The report contains business data — publish it over HTTPS and change the
+> default password.
+
 ## Endpoint
 
 | Request | Purpose |

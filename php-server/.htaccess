@@ -1,12 +1,16 @@
-# Apache: do not list folders and never serve config.php
+# Apache: do not list folders and never serve the configuration files
 Options -Indexes
 
 <Files "config.php">
     Require all denied
 </Files>
 
+<Files "report-config.php">
+    Require all denied
+</Files>
+
 # Apache 2.2 fallback:
-# <Files "config.php">
+# <FilesMatch "^(config|report-config)\.php$">
 #     Order allow,deny
 #     Deny from all
-# </Files>
+# </FilesMatch>
