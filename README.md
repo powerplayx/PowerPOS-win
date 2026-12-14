@@ -195,6 +195,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test  # also builds tests\Se
 required only for that download), generates the WiX source from `dist`, and links the MSI with the
 Windows Installer wizard. The resulting `PowerPOS-win-<version>.msi` is self-contained.
 
+Every build is published: the version in `version.json` is bumped (patch increments, and `1.0.99`
+becomes `1.1.0`), and the MSI, portable ZIP and source changes are committed and pushed to
+[github.com/powerplayx/PowerPOS-win](https://github.com/powerplayx/PowerPOS-win).
+
 Source layout:
 
 ```
