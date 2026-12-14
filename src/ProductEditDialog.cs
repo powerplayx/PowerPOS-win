@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO;
 using System.Windows.Forms;
 
 namespace PowerPosWin
@@ -27,13 +29,20 @@ namespace PowerPosWin
         private DropdownField _category;
         private Label _error;
 
+        private PhotoPreview _photoPreview;
+        private Label _photoHint;
+        private FlatButton _photoButton;
+        private FlatButton _removePhotoButton;
+        private string _pendingPhotoPath;
+        private bool _removePhoto;
+
         public Product Updated { get; private set; }
         public bool Deleted { get; private set; }
 
         public ProductEditDialog(Repo repo, Shop shop, User user, Product product)
             : base(product == null ? "Add product" : "Edit product",
-                   product == null ? "Create a product for this shop." : "Update the product details used by the register and receipts.",
-                   640, 560)
+                   product == null ? "Create a product for this shop." : "Update the product details and photo used by the register and receipts.",
+                   900, 620)
         {
             ConfirmOnCancel = true;
             CancelConfirmMessage = "Discard product changes?";
@@ -75,6 +84,8 @@ namespace PowerPosWin
             _error.Name = "errorLabel";
             Body.Controls.Add(_error);
 
+            BuildPhotoPanel();
+
             AddFooterButton("Cancel", ButtonVariant.Outline, 110, delegate { RequestCancel("Discard product changes?"); }, null);
             if (product != null)
             {
@@ -83,12 +94,48 @@ namespace PowerPosWin
             AddFooterButton(product == null ? "Add product" : "Save changes", ButtonVariant.Primary, 150,
                 delegate { SaveProduct(); }, IconKind.Check);
             Shown += delegate { LayoutBody(); };
+            UpdatePhotoUi();
+        }
+
+        private void BuildPhotoPanel()
+        {
+            Label photoLabel = MakeLabel("Product photo", 8.8f, Theme.Muted, false);
+            photoLabel.Name = "ProductPhotoLabel";
+            Body.Controls.Add(photoLabel);
+
+            _photoPreview = new PhotoPreview();
+            _photoPreview.AccessibleName = "Product photo";
+            _photoPreview.AccessibleRole = AccessibleRole.Graphic;
+            _photoPreview.Click += delegate { ChoosePhoto(); };
+            Body.Controls.Add(_photoPreview);
+
+            _photoHint = MakeLabel("", 8.2f, Theme.Muted, false);
+            _photoHint.Name = "ProductPhotoHint";
+            Body.Controls.Add(_photoHint);
+
+            _photoButton = new FlatButton();
+            _photoButton.Variant = ButtonVariant.Outline;
+            _photoButton.Icon = IconKind.Upload;
+            _photoButton.IconSize = 16;
+            _photoButton.Font = Theme.Bold(9f);
+            _photoButton.Click += delegate { ChoosePhoto(); };
+            Body.Controls.Add(_photoButton);
+
+            _removePhotoButton = new FlatButton();
+            _removePhotoButton.Text = "Remove photo";
+            _removePhotoButton.Variant = ButtonVariant.Danger;
+            _removePhotoButton.Icon = IconKind.Trash;
+            _removePhotoButton.IconSize = 16;
+            _removePhotoButton.Font = Theme.Bold(9f);
+            _removePhotoButton.Click += delegate { ClearPhoto(); };
+            Body.Controls.Add(_removePhotoButton);
         }
 
         private void LayoutBody()
         {
             int left = 26;
-            int width = Body.Width - 52;
+            int photoLeft = left + 600;
+            int photoWidth = Math.Max(220, Body.Width - left - photoLeft);
             LayoutField("Description", _description, left, 6, 330);
             LayoutField("Barcode", _barcode, left + 350, 6, 188);
 
@@ -104,7 +151,14 @@ namespace PowerPosWin
             LayoutField("Price 3", _price3, left + 428, 154, 124);
 
             LayoutField("Cost", _cost, left, 228, 132);
-            _error.SetBounds(left, 300, width, 34);
+            _error.SetBounds(left, 300, photoLeft - left - 24, 60);
+
+            Control photoLabel = FindControl("ProductPhotoLabel");
+            if (photoLabel != null) photoLabel.SetBounds(photoLeft, 6, photoWidth, 18);
+            _photoPreview.SetBounds(photoLeft, 26, photoWidth, 216);
+            _photoHint.SetBounds(photoLeft, 250, photoWidth, 40);
+            _photoButton.SetBounds(photoLeft, 322, photoWidth, 42);
+            _removePhotoButton.SetBounds(photoLeft, 372, photoWidth, 38);
         }
 
         private TextField Field(string name, string value, bool numeric, int width)
@@ -136,6 +190,65 @@ namespace PowerPosWin
             return null;
         }
 
+        // ------------------------------------------------------------ photo ----
+
+        private void ChoosePhoto()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Choose product photo";
+                dialog.Filter = "JPEG images (*.jpg;*.jpeg)|*.jpg;*.jpeg|Images (*.png;*.bmp;*.gif)|*.png;*.bmp;*.gif|All files (*.*)|*.*";
+                dialog.CheckFileExists = true;
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                Bitmap probe = ImageStore.LoadThumbnail(dialog.FileName, 420);
+                if (probe == null)
+                {
+                    ShowError("That file is not a readable image.");
+                    return;
+                }
+                probe.Dispose();
+                _pendingPhotoPath = dialog.FileName;
+                _removePhoto = false;
+                ShowError("");
+                UpdatePhotoUi();
+            }
+        }
+
+        private void ClearPhoto()
+        {
+            bool stored = _original != null && !string.IsNullOrEmpty(_original.ImagePath);
+            if (stored)
+            {
+                DialogResult confirm = MessageBox.Show(FindForm(),
+                    "Remove this product photo?\n\nThe stored photo is deleted from disk unless another product uses the same file.",
+                    "Remove photo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (confirm != DialogResult.Yes) return;
+            }
+            _pendingPhotoPath = null;
+            _removePhoto = stored;
+            UpdatePhotoUi();
+        }
+
+        private void UpdatePhotoUi()
+        {
+            bool hasPending = !string.IsNullOrEmpty(_pendingPhotoPath);
+            bool hasStored = _original != null && !string.IsNullOrEmpty(_original.ImagePath) && !_removePhoto;
+            string source = hasPending
+                ? _pendingPhotoPath
+                : (hasStored ? AppEnv.ResolveImage(_original.ImagePath) : "");
+            Bitmap preview = source.Length > 0 ? ImageStore.LoadThumbnail(source, 420) : null;
+            _photoPreview.SetImage(preview);
+
+            bool hasPhoto = hasPending || hasStored;
+            _photoButton.Text = hasPhoto ? "Replace photo" : "Upload photo";
+            _removePhotoButton.Visible = hasPhoto;
+            _photoHint.Text = hasStored
+                ? "Replacing it deletes the old file unless another product shares it."
+                : "JPG, PNG or BMP. Saved as a clean JPEG up to 1600 px.";
+        }
+
+        // ------------------------------------------------------------- save ----
+
         private void DeleteProduct()
         {
             if (_original == null) return;
@@ -159,7 +272,8 @@ namespace PowerPosWin
         }
 
         private void SaveProduct()
-        {            string description = _description.Text.Trim();
+        {
+            string description = _description.Text.Trim();
             if (description.Length == 0)
             {
                 ShowError("Description is required.");
@@ -193,8 +307,6 @@ namespace PowerPosWin
             Product update = new Product();
             update.Id = _original == null ? 0 : _original.Id;
             update.ShopId = _shop.Id;
-            update.ImagePath = _original == null ? "" : _original.ImagePath;
-            update.ImageFilename = _original == null ? "" : _original.ImageFilename;
             update.Description = description;
             update.Barcode = _barcode.Text.Trim();
             update.Unit = _unit.Text.Trim();
@@ -206,11 +318,12 @@ namespace PowerPosWin
             update.Cost = cost;
             update.CategoryId = _category.SelectedIndex <= 0 ? (long?)null : _categories[_category.SelectedIndex - 1].Id;
 
+            string photoSource = string.IsNullOrEmpty(_pendingPhotoPath) ? null : _pendingPhotoPath;
             try
             {
                 Updated = _original == null
-                    ? _repo.CreateProduct(update, _user.Id)
-                    : _repo.UpdateProduct(update, _shop.AllowNegativeStock, _user.Id);
+                    ? _repo.CreateProduct(update, _user.Id, photoSource)
+                    : _repo.UpdateProduct(update, _shop.AllowNegativeStock, _user.Id, photoSource, _removePhoto);
                 DialogResult = DialogResult.OK;
                 Close();
             }
@@ -244,6 +357,80 @@ namespace PowerPosWin
             label.Font = bold ? Theme.Bold(size) : Theme.Font(size);
             label.TextAlign = ContentAlignment.MiddleLeft;
             return label;
+        }
+
+        /// <summary>Rounded photo frame that shows the current, chosen or missing photo.</summary>
+        private sealed class PhotoPreview : Control
+        {
+            private Bitmap _image;
+            private bool _hover;
+
+            public PhotoPreview()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                         ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
+                Cursor = Cursors.Hand;
+            }
+
+            public void SetImage(Bitmap image)
+            {
+                if (ReferenceEquals(_image, image)) return;
+                if (_image != null) _image.Dispose();
+                _image = image;
+                Invalidate();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing && _image != null)
+                {
+                    _image.Dispose();
+                    _image = null;
+                }
+                base.Dispose(disposing);
+            }
+
+            protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+            protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                Theme.SetQuality(g);
+                RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
+                using (GraphicsPath path = Theme.RoundRect(rect, 12f))
+                {
+                    using (SolidBrush brush = new SolidBrush(_hover ? Theme.SurfaceSoft : Theme.SurfaceTint)) g.FillPath(brush, path);
+                    if (_image != null)
+                    {
+                        GraphicsState state = g.Save();
+                        g.SetClip(path, CombineMode.Intersect);
+                        RectangleF frame = RectangleF.Inflate(rect, -8f, -8f);
+                        g.DrawImage(_image, Fit(_image.Size, frame));
+                        g.Restore(state);
+                    }
+                    using (Pen pen = new Pen(_hover ? Theme.LineStrong : Theme.Line, 1.2f)) g.DrawPath(pen, path);
+                }
+                if (_image != null) return;
+
+                float centerX = rect.X + rect.Width / 2f;
+                using (SolidBrush circle = new SolidBrush(Theme.BrandFaint)) g.FillEllipse(circle, centerX - 22f, 62f, 44f, 44f);
+                Theme.DrawIcon(g, IconKind.Upload, new RectangleF(centerX - 9f, 75f, 18f, 18f), Theme.Brand, 1.8f);
+                Theme.Text(g, "No photo yet", Theme.Bold(9.5f), Theme.Ink,
+                    new RectangleF(rect.X + 10f, 118f, rect.Width - 20f, 20f), StringAlignment.Center, StringAlignment.Center, false, true);
+                Theme.Text(g, "Click to upload a JPG", Theme.Font(8.2f), Theme.Muted,
+                    new RectangleF(rect.X + 10f, 138f, rect.Width - 20f, 18f), StringAlignment.Center, StringAlignment.Center, false, true);
+            }
+
+            private static RectangleF Fit(Size size, RectangleF bounds)
+            {
+                if (size.Width <= 0 || size.Height <= 0) return bounds;
+                double scale = Math.Min(bounds.Width / size.Width, bounds.Height / size.Height);
+                float width = (float)(size.Width * scale);
+                float height = (float)(size.Height * scale);
+                return new RectangleF(bounds.X + (bounds.Width - width) / 2f, bounds.Y + (bounds.Height - height) / 2f, width, height);
+            }
         }
     }
 }

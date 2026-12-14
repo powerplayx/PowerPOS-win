@@ -1054,8 +1054,12 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
             return result;
         }
 
-        /// <summary>Create a product manually from the product editor.</summary>
-        public Product CreateProduct(Product product, long userId)
+        /// <summary>
+        /// Create a product manually from the product editor. A photo chosen in the
+        /// editor is copied into the store in the same step, and the copy is removed
+        /// again if the database write fails so no orphan file is left behind.
+        /// </summary>
+        public Product CreateProduct(Product product, long userId, string photoSourcePath = null)
         {
             string description = (product.Description ?? "").Trim();
             if (description.Length == 0) throw new DataException("Product description is required.");
@@ -1075,13 +1079,26 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
             }
             double qty = Money.Round3(product.Qty);
             string now = Now();
-            _db.Execute(@"INSERT INTO products (shop_id, category_id, barcode, description, qty, unit, low_stock_level,
-                          price1, price2, price3, cost, image_path, image_filename, active, created_at, updated_at)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 1, ?, ?)",
-                product.ShopId, product.CategoryId, barcode, description, qty, (product.Unit ?? "").Trim(),
-                Money.Round3(Math.Max(0d, product.LowStockLevel)), Money.Round2(Math.Max(0d, product.Price1)),
-                Money.Round2(Math.Max(0d, product.Price2)), Money.Round2(Math.Max(0d, product.Price3)),
-                Money.Round2(Math.Max(0d, product.Cost)), now, now);
+            string imagePath = "";
+            if (!string.IsNullOrEmpty(photoSourcePath))
+            {
+                imagePath = StoreProductPhoto(product.ShopId, product.CategoryId, description, 0, photoSourcePath);
+            }
+            try
+            {
+                _db.Execute(@"INSERT INTO products (shop_id, category_id, barcode, description, qty, unit, low_stock_level,
+                              price1, price2, price3, cost, image_path, image_filename, active, created_at, updated_at)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                    product.ShopId, product.CategoryId, barcode, description, qty, (product.Unit ?? "").Trim(),
+                    Money.Round3(Math.Max(0d, product.LowStockLevel)), Money.Round2(Math.Max(0d, product.Price1)),
+                    Money.Round2(Math.Max(0d, product.Price2)), Money.Round2(Math.Max(0d, product.Price3)),
+                    Money.Round2(Math.Max(0d, product.Cost)), imagePath, Path.GetFileName(imagePath), now, now);
+            }
+            catch (Exception)
+            {
+                if (imagePath.Length > 0) DeleteProductPhoto(0, imagePath);
+                throw;
+            }
             long productId = _db.LastInsertRowId;
             if (Math.Abs(qty) > 0.0005)
             {
@@ -1092,8 +1109,13 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
             return GetProduct(productId);
         }
 
-        /// <summary>Update editable product fields and record a stock movement when the quantity changes.</summary>
-        public Product UpdateProduct(Product product, bool allowNegativeStock, long userId)
+        /// <summary>
+        /// Update editable product fields and record a stock movement when the quantity
+        /// changes. Pass a source photo to replace the stored picture, or removePhoto to
+        /// delete it; the old file is deleted once nothing else uses it.
+        /// </summary>
+        public Product UpdateProduct(Product product, bool allowNegativeStock, long userId,
+            string photoSourcePath = null, bool removePhoto = false)
         {
             Product existing = GetProduct(product.Id);
             if (existing == null) throw new DataException("Product not found.");
@@ -1109,14 +1131,45 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
             }
             double qty = Money.Round3(product.Qty);
             if (!allowNegativeStock && qty < 0d) throw new DataException("Stock cannot be negative for this shop.");
+
+            string imagePath = existing.ImagePath;
+            string imageFilename = existing.ImageFilename;
+            string savedPhotoPath = null;
+            if (!string.IsNullOrEmpty(photoSourcePath))
+            {
+                imagePath = StoreProductPhoto(product.ShopId, product.CategoryId, description, product.Id, photoSourcePath);
+                imageFilename = Path.GetFileName(imagePath);
+                savedPhotoPath = imagePath;
+            }
+            else if (removePhoto)
+            {
+                imagePath = "";
+                imageFilename = "";
+            }
+
             string now = Now();
-            _db.Execute(@"UPDATE products SET description = ?, barcode = ?, category_id = ?, unit = ?, qty = ?,
-                          low_stock_level = ?, price1 = ?, price2 = ?, price3 = ?, cost = ?, updated_at = ?
-                          WHERE id = ? AND shop_id = ?",
-                description, barcode, product.CategoryId, (product.Unit ?? "").Trim(), qty,
-                Money.Round3(Math.Max(0d, product.LowStockLevel)), Money.Round2(Math.Max(0d, product.Price1)),
-                Money.Round2(Math.Max(0d, product.Price2)), Money.Round2(Math.Max(0d, product.Price3)),
-                Money.Round2(Math.Max(0d, product.Cost)), now, product.Id, product.ShopId);
+            try
+            {
+                _db.Execute(@"UPDATE products SET description = ?, barcode = ?, category_id = ?, unit = ?, qty = ?,
+                              low_stock_level = ?, price1 = ?, price2 = ?, price3 = ?, cost = ?,
+                              image_path = ?, image_filename = ?, updated_at = ?
+                              WHERE id = ? AND shop_id = ?",
+                    description, barcode, product.CategoryId, (product.Unit ?? "").Trim(), qty,
+                    Money.Round3(Math.Max(0d, product.LowStockLevel)), Money.Round2(Math.Max(0d, product.Price1)),
+                    Money.Round2(Math.Max(0d, product.Price2)), Money.Round2(Math.Max(0d, product.Price3)),
+                    Money.Round2(Math.Max(0d, product.Cost)), imagePath, imageFilename, now, product.Id, product.ShopId);
+            }
+            catch (Exception)
+            {
+                if (savedPhotoPath != null && savedPhotoPath != existing.ImagePath)
+                    DeleteProductPhoto(product.Id, savedPhotoPath);
+                throw;
+            }
+
+            if (existing.ImagePath.Length > 0 && existing.ImagePath != imagePath)
+            {
+                DeleteProductPhoto(product.Id, existing.ImagePath);
+            }
 
             double delta = qty - existing.Qty;
             if (Math.Abs(delta) > 0.0005)
@@ -1126,6 +1179,71 @@ CREATE INDEX IF NOT EXISTS idx_stock_product ON stock_movements(product_id, crea
                     product.ShopId, product.Id, userId, delta, qty, barcode, "Product editor", now);
             }
             return GetProduct(product.Id);
+        }
+
+        // ----------------------------------------------------- product photos ---
+
+        /// <summary>
+        /// Re-encode a chosen photo into this product's store folder and return its
+        /// database-relative path. The name matches the import convention, and a
+        /// numbered suffix keeps two products with the same description apart.
+        /// </summary>
+        private string StoreProductPhoto(long shopId, long? categoryId, string description, long productId, string sourcePath)
+        {
+            Shop shop = GetShop(shopId);
+            if (shop == null) throw new DataException("Shop not found.");
+            Category category = categoryId.HasValue ? GetCategory(categoryId.Value) : null;
+            if (category != null && category.ShopId != shopId) category = null;
+            string relativeDir = "store/" + Slugify(shop.Code) + "/" + Slugify(category == null ? "uncategorized" : category.Slug);
+            string filename = NextPhotoFilename(relativeDir, description, productId);
+            try
+            {
+                string target = Path.Combine(AppEnv.DataDir, relativeDir.Replace('/', Path.DirectorySeparatorChar));
+                ImageStore.SaveJpeg(sourcePath, Path.Combine(target, filename), 1600, 88);
+            }
+            catch (Exception exception)
+            {
+                throw new DataException("The photo could not be read or saved: " + exception.Message);
+            }
+            return relativeDir + "/" + filename;
+        }
+
+        private string NextPhotoFilename(string relativeDir, string description, long productId)
+        {
+            string baseName = Path.GetFileNameWithoutExtension(ImageParser.CanonicalFilename(description));
+            string candidate = baseName + ".jpg";
+            int suffix = 2;
+            while (_db.ScalarLong("SELECT COUNT(*) FROM products WHERE image_path = ? AND id <> ? AND active = 1",
+                       relativeDir + "/" + candidate, productId) > 0)
+            {
+                candidate = baseName + " (" + suffix.ToString(CultureInfo.InvariantCulture) + ").jpg";
+                suffix++;
+                if (suffix > 999)
+                {
+                    candidate = baseName + " (" + Guid.NewGuid().ToString("N").Substring(0, 8) + ").jpg";
+                    break;
+                }
+            }
+            return candidate;
+        }
+
+        /// <summary>
+        /// Delete a stored photo, but only inside the app's store folder and only when
+        /// no other active product still points at the same file.
+        /// </summary>
+        private void DeleteProductPhoto(long productId, string relativePath)
+        {
+            if (string.IsNullOrEmpty(relativePath)) return;
+            string full;
+            try { full = Path.GetFullPath(AppEnv.ResolveImage(relativePath)); }
+            catch (Exception) { return; }
+            string storeRoot = Path.GetFullPath(AppEnv.StoreDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(storeRoot, StringComparison.OrdinalIgnoreCase)) return;
+            long shared = _db.ScalarLong("SELECT COUNT(*) FROM products WHERE image_path = ? AND id <> ? AND active = 1",
+                relativePath, productId);
+            if (shared > 0) return;
+            try { if (File.Exists(full)) File.Delete(full); }
+            catch (Exception) { }
         }
 
         /// <summary>Manual stock adjustment (used by setup and the product editor).</summary>

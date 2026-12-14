@@ -88,6 +88,17 @@ namespace PowerPosWin
             Check("qty format decimal", Quantity.Format(2.5d) == "2.5", Quantity.Format(2.5d));
         }
 
+        private static string SaveTestPhoto(string directory, string name, Color color)
+        {
+            string path = Path.Combine(directory, name + "-photo.jpg");
+            using (Bitmap bitmap = new Bitmap(240, 180))
+            {
+                using (Graphics graphics = Graphics.FromImage(bitmap)) graphics.Clear(color);
+                bitmap.Save(path, ImageFormat.Jpeg);
+            }
+            return path;
+        }
+
         private static void TestDatabase()
         {
             Console.WriteLine("Database, hold and checkout");
@@ -206,6 +217,65 @@ namespace PowerPosWin
                 Check("deleted product hidden from register", repo.GetProducts(shop.Id).Count == 0, "");
                 Check("category no longer listed", repo.GetCategories(shop.Id).Count == 0, "");
                 Check("sales history survives category deletion", repo.GetRecentSales(shop.Id, 5).Count == 1, "");
+
+                // Product editor photo: upload on create, replace, rename and remove.
+                Category photoCategory = repo.EnsureCategory(shop.Id, "Photo test", "#2D62B7");
+                string firstSource = SaveTestPhoto(dataDir, "first", Color.FromArgb(30, 120, 200));
+                Product photoProduct = repo.CreateProduct(new Product
+                {
+                    ShopId = shop.Id,
+                    CategoryId = photoCategory.Id,
+                    Description = "Photo Dish",
+                    Barcode = "PHOTO-1",
+                    Qty = 3d,
+                    Price1 = 10d
+                }, admin.Id, firstSource);
+                string firstStored = AppEnv.ResolveImage(photoProduct.ImagePath);
+                Check("photo stored on create", photoProduct.ImagePath.Length > 0 && File.Exists(firstStored), photoProduct.ImagePath);
+                Check("photo folder follows category", photoProduct.ImagePath.Replace('\\', '/').StartsWith("store/powerpos/photo-test/"), photoProduct.ImagePath);
+                Check("photo filename follows description", photoProduct.ImagePath.EndsWith("/Photo Dish.jpg"), photoProduct.ImagePath);
+
+                string secondSource = SaveTestPhoto(dataDir, "second", Color.FromArgb(200, 90, 30));
+                Product replaced = repo.UpdateProduct(new Product
+                {
+                    Id = photoProduct.Id,
+                    ShopId = shop.Id,
+                    CategoryId = photoCategory.Id,
+                    Description = "Photo Dish",
+                    Barcode = "PHOTO-1",
+                    Qty = 3d,
+                    Price1 = 12d
+                }, false, admin.Id, secondSource, false);
+                Check("photo replaced in place", replaced.ImagePath == photoProduct.ImagePath && File.Exists(firstStored), replaced.ImagePath);
+                Check("photo change keeps prices", replaced.Price1 == 12d, replaced.Price1.ToString());
+
+                string thirdSource = SaveTestPhoto(dataDir, "third", Color.FromArgb(20, 150, 90));
+                Product renamed = repo.UpdateProduct(new Product
+                {
+                    Id = photoProduct.Id,
+                    ShopId = shop.Id,
+                    CategoryId = photoCategory.Id,
+                    Description = "Photo Dish Deluxe",
+                    Barcode = "PHOTO-1",
+                    Qty = 3d,
+                    Price1 = 12d
+                }, false, admin.Id, thirdSource, false);
+                Check("photo renamed with description", renamed.ImagePath.EndsWith("/Photo Dish Deluxe.jpg"), renamed.ImagePath);
+                Check("replaced photo file removed", !File.Exists(firstStored), firstStored);
+                Check("new photo file exists", File.Exists(AppEnv.ResolveImage(renamed.ImagePath)), renamed.ImagePath);
+
+                Product withoutPhoto = repo.UpdateProduct(new Product
+                {
+                    Id = photoProduct.Id,
+                    ShopId = shop.Id,
+                    CategoryId = null,
+                    Description = "Photo Dish Deluxe",
+                    Barcode = "PHOTO-1",
+                    Qty = 3d,
+                    Price1 = 12d
+                }, false, admin.Id, null, true);
+                Check("photo removed", withoutPhoto.ImagePath.Length == 0 && withoutPhoto.ImageFilename.Length == 0, withoutPhoto.ImagePath);
+                Check("removed photo file deleted", !File.Exists(AppEnv.ResolveImage(renamed.ImagePath)), renamed.ImagePath);
             }
             finally
             {

@@ -16,7 +16,7 @@ It is a native **.NET (WinForms)** application with a local **SQLite** database 
 - **Bill note** — every new order starts with **Bill #runno**; a resumed held bill shows its saved note in a large box beside **Point of Sale**. The note clears when the bill is held, sold or cleared.
 - **Login** — the sign-in screen shows the installed app version.
 - **Register** — product grid with photos displayed fully (contained, not cropped), live stock badges, category chips, search and barcode scanning. Add an item with one click on its **+** button or a double-click on its picture.
-- **Product editing** — administrators/managers can add products or edit description, barcode, category, unit, all three prices, cost, stock and low-stock level. Use **Manage products → Add product**, or hover a product card and click the pencil.
+- **Product editing** — administrators/managers can add products or edit description, barcode, category, unit, all three prices, cost, stock, low-stock level and the product photo. Choose a JPG, PNG or BMP in the editor to upload or replace the picture; the previous stored file is deleted unless another product shares it. Use **Manage products → Add product**, or hover a product card and click the pencil.
 - **Delete products** — tick products in the product list and press **Delete selected**, or press **Delete** inside the product editor. Deletion keeps sales history but removes the product from the register and deletes its stored photo when not shared.
 - **Reports** — today, 7-day, 30-day or this-month summary with revenue, bills, items, average bill, payment mix, top products, daily totals and low stock. Export the report to CSV.
 - **Categories** — add, rename and recolour categories, or delete one. Deleting a category also permanently deletes every product inside it and their stored product photos to free disk space; sales history is kept.
@@ -205,7 +205,7 @@ src/Totals.cs        money, quantity and totals maths
 src/Theme.cs         design tokens, icons, logo, Code 128 renderer
 src/Ui.cs            flat buttons, text fields, chips, dropdown, modal shell
 src/PosView.cs       the register (catalog + cart)
-src/ProductEditDialog.cs  product data editor
+src/ProductEditDialog.cs  product data and photo editor
 src/ProductManagerDialog.cs  searchable product list
 src/ReportsDialog.cs     sales/payment/stock reports
 src/CategoryManagerDialog.cs  category list and photo cleanup
@@ -217,6 +217,7 @@ src/MainForm.cs      sidebar, top bar and navigation
 lib/QRCoder.dll      MIT QR encoder bundled with the app
 build-msi.ps1        generates WiX source from dist and builds the MSI
 tools/ui-smoke.ps1   automated end-to-end UI smoke test (UI Automation)
+tools/ui-product-photo-check.ps1  uploads, replaces and removes a product photo through the editor
 tests/SelfTest.cs    parser, totals, database, hold/resume and checkout tests
 ```
 
