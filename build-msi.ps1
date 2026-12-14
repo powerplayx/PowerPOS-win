@@ -69,7 +69,7 @@ Add ('            <File Id="AppExe" Source="' + (XmlEscape $appExe) + '" KeyPath
 Add '              <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="PowerPOS win" WorkingDirectory="INSTALLDIR" Icon="AppIcon" Advertise="no" />'
 Add '              <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuDir" Name="PowerPOS win" WorkingDirectory="INSTALLDIR" Icon="AppIcon" Advertise="no" />'
 Add '            </File>'
-$rootFiles = Get-ChildItem $dist -File | Where-Object { $_.Name -ne 'PowerPOS win.exe' -and $_.Extension -ne '.ico' -and $_.Extension -ne '.msi' }
+$rootFiles = Get-ChildItem $dist -File | Where-Object { $_.Name -ne 'PowerPOS win.exe' -and $_.Extension -ne '.ico' -and $_.Extension -ne '.msi' -and $_.Extension -ne '.cs' }
 foreach ($f in $rootFiles) {
     $fid = Next-FileId
     Add ('            <File Id="' + $fid + '" Source="' + (XmlEscape $f.FullName) + '" />')
