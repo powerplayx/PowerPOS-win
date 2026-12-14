@@ -34,6 +34,7 @@ namespace PowerPosWin
         private readonly FlatButton _testButton;
         private readonly FlatButton _webTestButton;
         private readonly FlatButton _syncButton;
+        private readonly FlatButton _exportButton;
         private readonly BackgroundWorker _worker = new BackgroundWorker();
 
         private bool _busy;
@@ -41,7 +42,7 @@ namespace PowerPosWin
         public SyncDialog(Repo repo, Shop shop, User user)
             : base("Upgrade - sync to online database",
                    "Copy products, categories, sales and sale lines, and optionally upload product photos.",
-                   700, 760)
+                   840, 760)
         {
             _repo = repo;
             _shop = shop;
@@ -56,11 +57,13 @@ namespace PowerPosWin
             _progress.Value = 0;
             _progress.Visible = false;
             Body.Controls.Add(_progress);
-            _testButton = AddFooterButton("Test connection", ButtonVariant.Outline, 150, delegate { TestConnection(); }, null);
-            _webTestButton = AddFooterButton("Test web", ButtonVariant.Outline, 118, delegate { TestWebUpload(); }, null);
-            _syncButton = AddFooterButton("Sync now", ButtonVariant.Primary, 140, delegate { RunSync(); }, IconKind.Upload);
-            AddFooterButton("Config", ButtonVariant.Outline, 100, delegate { ShowConfigMenu(); }, IconKind.Settings);
-            AddFooterButton("Close", ButtonVariant.Outline, 96, delegate { Close(); }, null);
+            _testButton = AddFooterButton("Test connection", ButtonVariant.Outline, 140, delegate { TestConnection(); }, null);
+            _webTestButton = AddFooterButton("Test web", ButtonVariant.Outline, 110, delegate { TestWebUpload(); }, null);
+            _syncButton = AddFooterButton("Sync now", ButtonVariant.Primary, 130, delegate { RunSync(); }, IconKind.Upload);
+            AddFooterButton("Config", ButtonVariant.Outline, 96, delegate { ShowConfigMenu(); }, IconKind.Settings);
+            _exportButton = AddFooterButton("Export to ZIP", ButtonVariant.Outline, 130, delegate { ExportZip(); }, IconKind.Folder);
+            _exportButton.Visible = false;
+            AddFooterButton("Close", ButtonVariant.Outline, 90, delegate { Close(); }, null);
 
             _worker.WorkerReportsProgress = true;
             _worker.DoWork += delegate(object sender, DoWorkEventArgs e)
@@ -227,6 +230,39 @@ namespace PowerPosWin
         private string DefaultPortText()
         {
             return _engine.SelectedItem == "PostgreSQL" ? "5432" : "3306";
+        }
+
+        /// <summary>Pack every product photo into a ZIP with the web store layout.</summary>
+        private void ExportZip()
+        {
+            if (_busy) return;
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Title = "Export product photos";
+                dialog.Filter = "ZIP archive (*.zip)|*.zip";
+                dialog.FileName = "powerpos-store-" + Repo.Slugify(_shop.Code) + "-" +
+                                  DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".zip";
+                dialog.InitialDirectory = AppEnv.ExportDir;
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                try
+                {
+                    ZipExportResult result = StoreZipExporter.Export(_shop, _repo.GetCategories(_shop.Id),
+                        _repo.GetProducts(_shop.Id), dialog.FileName);
+                    string detail = result.Photos + " photo" + (result.Photos == 1 ? "" : "s") +
+                                    (result.Missing > 0 ? ", " + result.Missing + " missing" : "");
+                    Log("ZIP exported: " + detail + " → " + Path.GetFileName(dialog.FileName));
+                    MessageBox.Show(FindForm(),
+                        detail + " exported to:\n" + dialog.FileName + "\n\n" +
+                        "The ZIP contains store/<shop>/<category>/<barcode>_<description>_<qty>_<unit>_<p1>_<p2>_<p3>.jpg",
+                        "Export to ZIP", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception exception)
+                {
+                    Log("Export failed: " + exception.Message);
+                    MessageBox.Show(FindForm(), "The ZIP file could not be created: " + exception.Message,
+                        "Export to ZIP", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         /// <summary>Fill the form from saved or imported settings.</summary>
@@ -475,7 +511,10 @@ namespace PowerPosWin
             string message = payload != null ? payload[1] as string : null;
             Log(string.IsNullOrEmpty(message) ? "Done." : message);
             if (item != null && item.Sync && message != null && message.StartsWith("Synced", StringComparison.Ordinal))
+            {
+                _exportButton.Visible = true;
                 Log("Upgrade finished. The online database now holds this shop's data.");
+            }
         }
 
         /// <summary>Append a line to the scrollable log box (thread-safe) and keep the newest line visible.</summary>

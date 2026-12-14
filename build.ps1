@@ -121,7 +121,9 @@ $refs = @(
     '/reference:System.Drawing.dll',
     '/reference:System.Windows.Forms.dll',
     '/reference:System.Web.Extensions.dll',
-    '/reference:System.Security.dll'
+    '/reference:System.Security.dll',
+    '/reference:System.IO.Compression.dll',
+    '/reference:System.IO.Compression.FileSystem.dll'
 )
 foreach ($libDll in Get-ChildItem (Join-Path $root 'lib') -Filter *.dll) { $refs += ('/reference:' + $libDll.FullName) }
 $netstandard = 'C:\Windows\Microsoft.NET\assembly\GAC_MSIL\netstandard\v4.0_2.0.0.0__cc7b13ffcd2ddd51\netstandard.dll'
@@ -172,7 +174,7 @@ if (-not (Test-Path $seedSrc)) { $seedSrc = Join-Path (Split-Path $root -Parent)
 if ($Test) {
     $testDir = Join-Path $root 'tests'
     $testExe = Join-Path $testDir 'SelfTest.exe'
-    $dataFiles = @('Db.cs','Models.cs','Json.cs','ImageParser.cs','Totals.cs','Repo.cs','AppEnv.cs','Bootstrap.cs','ImageStore.cs','ScanDisplay.cs','WebImageUploader.cs','SyncConfigFile.cs')
+    $dataFiles = @('Db.cs','Models.cs','Json.cs','ImageParser.cs','Totals.cs','Repo.cs','AppEnv.cs','Bootstrap.cs','ImageStore.cs','ScanDisplay.cs','WebImageUploader.cs','SyncConfigFile.cs','StoreZipExporter.cs')
     $testSources = @()
     foreach ($f in $dataFiles) { $p = Join-Path $srcDir $f; if (Test-Path $p) { $testSources += $p } }
     $testSources += (Join-Path $testDir 'SelfTest.cs')

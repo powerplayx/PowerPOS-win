@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 
 namespace PowerPosWin
 {
@@ -341,6 +343,27 @@ namespace PowerPosWin
                 SyncSettings minimal;
                 string minimalError;
                 Check("settings.sync defaults the port", SyncConfigFile.TryParse("engine=MariaDb\nhost=10.0.0.5\ndatabase=shop\nuser=pos\n", out minimal, out minimalError) && minimal.Port == 3306, minimalError);
+
+                // ZIP export keeps the web-store folder and filename convention.
+                Category zipCategory = repo.EnsureCategory(shop.Id, "Zip test", "#12856F");
+                string zipSource = SaveTestPhoto(dataDir, "zip", Color.FromArgb(90, 150, 40));
+                repo.CreateProduct(new Product
+                {
+                    ShopId = shop.Id,
+                    CategoryId = zipCategory.Id,
+                    Description = "Zip Dish",
+                    Barcode = "ZIP-1",
+                    Qty = 2d,
+                    Price1 = 50d
+                }, admin.Id, zipSource);
+                string zipPath = Path.Combine(dataDir, "store-export.zip");
+                ZipExportResult zip = StoreZipExporter.Export(shop, repo.GetCategories(shop.Id), repo.GetProducts(shop.Id), zipPath);
+                Check("zip export created a file with photos", File.Exists(zipPath) && zip.Photos >= 1, zipPath);
+                using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+                {
+                    Check("zip keeps the store layout", archive.Entries.Any(e => e.FullName.StartsWith("store/powerpos/zip-test/", StringComparison.OrdinalIgnoreCase)), "");
+                    Check("zip uses the sync filename", archive.Entries.Any(e => e.FullName.EndsWith("ZIP-1_Zip Dish_2__50.00_0.00_0.00.jpg", StringComparison.Ordinal)), string.Join(" | ", archive.Entries.Select(e => e.FullName)));
+                }
             }
             finally
             {
