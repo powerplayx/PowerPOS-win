@@ -267,9 +267,9 @@ namespace PowerPosWin
 
         private void OpenUpgrade()
         {
-            if (!_user.CanManage)
+            if (!_user.IsAdmin)
             {
-                _toast.Show(this, "Only an Administrator or Manager can sync to the online database.", ToastKind.Error);
+                _toast.Show(this, "Only an Administrator can sync to the online database.", ToastKind.Error);
                 return;
             }
             using (SyncDialog dialog = new SyncDialog(_repo, _shop, _user))
@@ -462,6 +462,11 @@ namespace PowerPosWin
         public void SetUser(User user)
         {
             _user = user;
+            foreach (NavButton button in _buttons)
+            {
+                button.Visible = button.Section != NavSection.Upgrade || (user != null && user.IsAdmin);
+            }
+            LayoutButtons();
             Invalidate();
         }
 
@@ -487,13 +492,19 @@ namespace PowerPosWin
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+            LayoutButtons();
+            _logout.Location = new Point(Width - 44, Height - 62);
+        }
+
+        private void LayoutButtons()
+        {
             int y = 142;
             foreach (NavButton button in _buttons)
             {
+                if (!button.Visible) continue;
                 button.SetBounds(12, y, Math.Max(80, Width - 24), 44);
                 y += 48;
             }
-            _logout.Location = new Point(Width - 44, Height - 62);
         }
 
         protected override void OnPaint(PaintEventArgs e)
