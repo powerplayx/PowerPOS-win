@@ -1,6 +1,6 @@
 <?php
 /**
- * PowerPOS win - online report for the data pushed by Upgrade Ã¢â€ â€™ Sync.
+ * PowerPOS win - online report for the data pushed by Upgrade → Sync.
  *
  * Reads the pp_shops / pp_categories / pp_products / pp_sales / pp_sale_items
  * tables on MariaDB or PostgreSQL. Configure report-config.php first.
@@ -20,6 +20,19 @@ function e($value): string
 function money($value, string $symbol): string
 {
     return $symbol . number_format((float) $value, 2);
+}
+
+/**
+ * Short currency label for chart labels. The exact amount stays available in
+ * the title attribute and in the detailed tables below the charts.
+ */
+function short_money($value, string $symbol): string
+{
+    $value = (float) $value;
+    $absolute = abs($value);
+    if ($absolute >= 1000000) return $symbol . number_format($value / 1000000, 1) . 'M';
+    if ($absolute >= 1000) return $symbol . number_format($value / 1000, 1) . 'K';
+    return $symbol . number_format($value, 0);
 }
 
 function q(PDO $pdo, string $sql, array $params = array()): array
@@ -59,7 +72,7 @@ function page_head(string $title): void
         .card .label { color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.4px; }
         .card .value { font-size:21px; font-weight:600; margin-top:6px; }
         .card .hint { color:var(--muted); font-size:11.5px; margin-top:4px; }
-        .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:16px; }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:16px; align-items:start; }
         .panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
         .panel h2 { margin:0 0 10px; font-size:14.5px; font-weight:600; }
         .panel .sub { color:var(--muted); font-size:12px; margin:-6px 0 12px; }
@@ -70,6 +83,39 @@ function page_head(string $title): void
         tr:last-child td { border-bottom:none; }
         .bar { height:8px; border-radius:4px; background:var(--brand); opacity:.75; }
         .bar-wrap { background:#efece5; border-radius:4px; overflow:hidden; }
+        .chart-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px; }
+        .chart-head h2 { margin:0 0 2px; }
+        .chart-head .sub { margin:0; }
+        .chart-total { color:var(--muted); font-size:11.5px; line-height:1.35; text-align:right; white-space:nowrap; }
+        .chart-total strong { display:block; color:var(--ink); font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+        .weekday-chart { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:8px; height:220px; margin-top:4px; }
+        .weekday-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:0; height:100%; }
+        .weekday-value { height:15px; margin-bottom:4px; color:var(--muted); font-size:10px; line-height:15px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .weekday-track { display:flex; flex:1; align-items:flex-end; justify-content:center; width:100%; max-width:36px; border-radius:8px 8px 4px 4px; background:#efece5; overflow:hidden; }
+        .weekday-bar { width:100%; border-radius:8px 8px 0 0; }
+        .weekday-label { margin-top:8px; font-size:11px; font-weight:700; line-height:1.2; white-space:nowrap; }
+        .weekday-label .short { display:none; }
+        .ring-layout { display:flex; flex-wrap:wrap; align-items:center; gap:18px; margin-top:2px; }
+        .ring-figure { flex:0 0 186px; width:186px; max-width:100%; margin:0 auto; }
+        .ring-chart { display:block; width:100%; height:auto; }
+        .ring-track { stroke:#efece5; }
+        .ring-center-label { fill:var(--muted); font-size:10px; font-family:inherit; }
+        .ring-center-value { fill:var(--ink); font-size:16px; font-weight:700; font-family:inherit; }
+        .ring-legend { display:grid; flex:1; gap:10px; min-width:200px; }
+        .ring-legend-row { display:grid; grid-template-columns:10px minmax(0, 1fr) auto; align-items:center; gap:9px; }
+        .ring-dot { width:10px; height:10px; border-radius:50%; }
+        .ring-legend-name { display:block; overflow:hidden; color:var(--ink); font-size:12.5px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+        .ring-legend-meta { display:block; margin-top:1px; color:var(--muted); font-size:11px; }
+        .ring-legend-value { color:var(--ink); font-size:12px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .monthly-chart { display:grid; gap:6px; }
+        .month-row { display:grid; grid-template-columns:82px minmax(0, 1fr) 84px; align-items:center; gap:10px; }
+        .month-label { color:var(--ink); font-size:12px; font-weight:600; white-space:nowrap; }
+        .month-track { height:18px; border-radius:6px; background:#efece5; overflow:hidden; }
+        .month-bar { height:100%; border-radius:6px; background:var(--brand); opacity:.78; }
+        .month-row.is-current .month-label { color:var(--brand); }
+        .month-row.is-current .month-bar { opacity:1; }
+        .month-value { color:var(--ink); font-size:11.5px; font-weight:600; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        .month-value small { display:block; color:var(--muted); font-size:10.5px; font-weight:400; }
         .empty { color:var(--muted); font-size:13px; padding:10px 0; }
         .warn { background:#fdf5e2; border:1px solid #ecd9a8; color:#7a5200; border-radius:10px; padding:11px 14px; margin-bottom:16px; font-size:13px; }
         .ok { background:#e7f6f1; border:1px solid #bfe6da; color:#0c6a58; border-radius:10px; padding:11px 14px; margin-bottom:16px; font-size:13px; }
@@ -81,7 +127,13 @@ function page_head(string $title): void
         .login button { width:100%; padding:10px 12px; border:0; border-radius:8px; background:var(--brand); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
         .error { color:var(--red); font-size:13px; margin-bottom:10px; }
         footer { color:var(--muted); font-size:12px; text-align:center; margin-top:22px; }
-        @media print { header { background:#fff; color:#000; } .toolbar { display:none; } body { background:#fff; } .panel, .card { break-inside:avoid; } }
+        @media (max-width: 640px) {
+            .weekday-label .long { display:none; }
+            .weekday-label .short { display:inline; }
+            .month-row { grid-template-columns:70px minmax(0, 1fr) 72px; }
+            .ring-figure { flex-basis:160px; width:160px; }
+        }
+        @media print { header { background:#fff; color:#000; } .toolbar { display:none; } body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .panel, .card { break-inside:avoid; } }
     </style></head><body>';
 }
 
@@ -148,12 +200,12 @@ try {
 try {
     $shops = q($pdo, 'SELECT * FROM pp_shops ORDER BY name');
 } catch (Throwable $exception) {
-    render_error($title, 'No synced tables were found in ' . $database . '. Run Upgrade Ã¢â€ â€™ Sync now in the Windows app first.');
+    render_error($title, 'No synced tables were found in ' . $database . '. Run Upgrade → Sync now in the Windows app first.');
     exit;
 }
 
 if (!$shops) {
-    render_error($title, 'The pp_shops table is empty. Run Upgrade Ã¢â€ â€™ Sync now in the Windows app first.');
+    render_error($title, 'The pp_shops table is empty. Run Upgrade → Sync now in the Windows app first.');
     exit;
 }
 
@@ -187,7 +239,8 @@ try {
         COALESCE(SUM(subtotal), 0) AS subtotal, COALESCE(SUM(discount), 0) AS discount,
         COALESCE(SUM(service_charge), 0) AS service, COALESCE(SUM(vat_amount), 0) AS vat
         FROM pp_sales WHERE ' . $salesWhere, $salesParams);
-    $sold = one($pdo, 'SELECT COALESCE(SUM(si.qty), 0) AS qty, COUNT(*) AS sale_lines
+    $sold = one($pdo, 'SELECT COALESCE(SUM(si.qty), 0) AS qty, COUNT(*) AS sale_lines,
+        COALESCE(SUM(si.line_total), 0) AS revenue
         FROM pp_sale_items si INNER JOIN pp_sales s ON s.shop_code = si.shop_code AND s.receipt_no = si.receipt_no
         WHERE ' . $salesWhereAlias, $salesParamsAlias);
     $catalogue = one($pdo, 'SELECT COUNT(*) AS products,
@@ -195,9 +248,15 @@ try {
         COALESCE(SUM(qty), 0) AS stock_qty, COALESCE(SUM(qty * cost), 0) AS stock_value,
         COALESCE(SUM(CASE WHEN active = 1 AND qty <= low_stock_level THEN 1 ELSE 0 END), 0) AS low_stock
         FROM pp_products WHERE shop_code = ?', array($shopCode));
-    $dayRows = array_reverse(q($pdo, 'SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS bills,
+    $dayRowsAll = array_reverse(q($pdo, 'SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS bills,
         COALESCE(SUM(total), 0) AS total FROM pp_sales WHERE ' . $salesWhere . '
-        GROUP BY substr(created_at, 1, 10) ORDER BY day DESC LIMIT 31', $salesParams));
+        GROUP BY substr(created_at, 1, 10) ORDER BY day DESC', $salesParams));
+    $dayRows = array_slice($dayRowsAll, -31);
+    $monthlyStart = new DateTimeImmutable('first day of -11 months');
+    $monthlyRows = q($pdo, 'SELECT substr(created_at, 1, 7) AS sale_month, COUNT(*) AS bills,
+        COALESCE(SUM(total), 0) AS total FROM pp_sales WHERE shop_code = ? AND created_at >= ?
+        GROUP BY substr(created_at, 1, 7) ORDER BY sale_month ASC',
+        array($shopCode, $monthlyStart->format('Y-m-d')));
     $paymentRows = q($pdo, 'SELECT payment_method, COUNT(*) AS bills, COALESCE(SUM(total), 0) AS total
         FROM pp_sales WHERE ' . $salesWhere . ' GROUP BY payment_method ORDER BY total DESC', $salesParams);
     $topRows = q($pdo, 'SELECT si.description, COALESCE(SUM(si.qty), 0) AS qty, COALESCE(SUM(si.line_total), 0) AS revenue
@@ -215,7 +274,7 @@ try {
     exit;
 }
 
-$symbol = isset($shop['currency']) && $shop['currency'] !== '' ? (string) $shop['currency'] : 'Ã Â¸Â¿';
+$symbol = isset($shop['currency']) && $shop['currency'] !== '' ? (string) $shop['currency'] : '฿';
 $bills = (int) ($totals['bills'] ?? 0);
 $revenue = (float) ($totals['revenue'] ?? 0);
 $average = $bills > 0 ? $revenue / $bills : 0.0;
@@ -226,10 +285,116 @@ $maxPayment = 0.0;
 foreach ($paymentRows as $row) $maxPayment = max($maxPayment, (float) $row['total']);
 $period = $days > 0 ? 'Last ' . $days . ' days (from ' . $from . ')' : 'All synced history';
 
+// Sales by weekday (Monday..Sunday) over the selected period. Daily rows are
+// folded in PHP so the same code works on MariaDB and PostgreSQL.
+$weekdayNames = array(
+    1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday',
+    5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'
+);
+$weekdayColors = array(
+    1 => '#3B82F6', 2 => '#0E9F8E', 3 => '#B97808', 4 => '#7C5CD6',
+    5 => '#FF5A2A', 6 => '#D4548C', 7 => '#C73F44'
+);
+$weekdayBuckets = array();
+for ($weekday = 1; $weekday <= 7; $weekday++) {
+    $weekdayBuckets[$weekday] = array('revenue' => 0.0, 'bills' => 0);
+}
+foreach ($dayRowsAll as $row) {
+    $dayKey = substr((string) ($row['day'] ?? ''), 0, 10);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dayKey)) continue;
+    $parsedDay = DateTimeImmutable::createFromFormat('!Y-m-d', $dayKey);
+    if ($parsedDay === false) continue;
+    $weekday = (int) $parsedDay->format('N');
+    $weekdayBuckets[$weekday]['revenue'] += (float) ($row['total'] ?? 0);
+    $weekdayBuckets[$weekday]['bills'] += (int) ($row['bills'] ?? 0);
+}
+$weekdayMax = 0.0;
+$weekdayTotal = 0.0;
+$weekdayBills = 0;
+$weekdays = array();
+for ($weekday = 1; $weekday <= 7; $weekday++) {
+    $weekdayRevenue = $weekdayBuckets[$weekday]['revenue'];
+    $weekdayMax = max($weekdayMax, $weekdayRevenue);
+    $weekdayTotal += $weekdayRevenue;
+    $weekdayBills += $weekdayBuckets[$weekday]['bills'];
+    $weekdays[] = array(
+        'name' => $weekdayNames[$weekday],
+        'short' => substr($weekdayNames[$weekday], 0, 3),
+        'color' => $weekdayColors[$weekday],
+        'revenue' => $weekdayRevenue,
+        'bills' => $weekdayBuckets[$weekday]['bills'],
+    );
+}
+
+// Famous products for the ring chart: the five highest-revenue products plus
+// one aggregate slice for everything they do not cover.
+$ringPalette = array('#FF5A2A', '#2D62B7', '#12856F', '#7C5CD6', '#B97808', '#C7C1B5');
+$famousRows = array_slice($topRows, 0, 5);
+$famousRevenue = 0.0;
+$famousQty = 0.0;
+foreach ($famousRows as $row) {
+    $famousRevenue += (float) ($row['revenue'] ?? 0);
+    $famousQty += (float) ($row['qty'] ?? 0);
+}
+$productRevenue = (float) ($sold['revenue'] ?? 0);
+$productQty = (float) ($sold['qty'] ?? 0);
+$otherRevenue = max(0.0, $productRevenue - $famousRevenue);
+$otherQty = max(0.0, $productQty - $famousQty);
+$famousSegments = array();
+foreach ($famousRows as $index => $row) {
+    $famousSegments[] = array(
+        'name' => (string) ($row['description'] ?? ''),
+        'revenue' => (float) ($row['revenue'] ?? 0),
+        'qty' => (float) ($row['qty'] ?? 0),
+        'color' => $ringPalette[$index % count($ringPalette)],
+        'other' => false,
+    );
+}
+if ($otherRevenue > 0.005) {
+    $famousSegments[] = array(
+        'name' => 'Other items',
+        'revenue' => $otherRevenue,
+        'qty' => $otherQty,
+        'color' => $ringPalette[5],
+        'other' => true,
+    );
+}
+$famousTotal = 0.0;
+foreach ($famousSegments as $segment) $famousTotal += $segment['revenue'];
+$famousTotal = max($famousTotal, $productRevenue);
+
+// Monthly comparison: a rolling window of the last 12 calendar months. Months
+// without sales are kept so the comparison still has all twelve positions.
+$monthlyMap = array();
+foreach ($monthlyRows as $row) {
+    $monthlyMap[(string) $row['sale_month']] = $row;
+}
+$monthly = array();
+$monthlyTotal = 0.0;
+$monthlyBills = 0;
+$currentMonth = date('Y-m');
+for ($offset = 0; $offset < 12; $offset++) {
+    $month = $monthlyStart->modify('+' . $offset . ' months');
+    $key = $month->format('Y-m');
+    $row = $monthlyMap[$key] ?? array('bills' => 0, 'total' => 0);
+    $monthRevenue = (float) ($row['total'] ?? 0);
+    $monthlyTotal += $monthRevenue;
+    $monthlyBills += (int) ($row['bills'] ?? 0);
+    $monthly[] = array(
+        'label' => $month->format('M Y'),
+        'full' => $month->format('F Y'),
+        'revenue' => $monthRevenue,
+        'bills' => (int) ($row['bills'] ?? 0),
+        'current' => $key === $currentMonth,
+    );
+}
+$monthlyMax = 0.0;
+foreach ($monthly as $month) $monthlyMax = max($monthlyMax, $month['revenue']);
+
 page_head($title);
 echo '<header><div><h1>' . e($title) . '</h1>';
-echo '<div class="meta">' . e($shop['name']) . ' Ã‚Â· ' . e($period) . '</div></div>';
-echo '<div class="meta">Last sync: ' . e($shop['synced_at']) . ' Ã‚Â· <a href="report.php?logout=1" style="color:#ffb199;text-decoration:none">Sign out</a></div></header>';
+echo '<div class="meta">' . e($shop['name']) . ' · ' . e($period) . '</div></div>';
+echo '<div class="meta">Last sync: ' . e($shop['synced_at']) . ' · <a href="report.php?logout=1" style="color:#ffb199;text-decoration:none">Sign out</a></div></header>';
 
 echo '<main>';
 echo '<div class="toolbar">';
@@ -252,8 +417,8 @@ if ($bills === 0) {
 
 echo '<div class="cards">';
 $cards = array(
-    array('Revenue', money($revenue, $symbol), $bills . ' bill' . ($bills === 1 ? '' : 's') . ' Ã‚Â· ' . $period),
-    array('Average bill', money($average, $symbol), 'Revenue ÃƒÂ· bills'),
+    array('Revenue', money($revenue, $symbol), $bills . ' bill' . ($bills === 1 ? '' : 's') . ' · ' . $period),
+    array('Average bill', money($average, $symbol), 'Revenue ÷ bills'),
     array('Items sold', number_format($itemsSold, 0), (int) ($sold['sale_lines'] ?? 0) . ' sale line(s)'),
     array('Products', number_format((int) ($catalogue['active_products'] ?? 0), 0), (int) ($catalogue['products'] ?? 0) . ' total, incl. inactive'),
     array('Stock value', money((float) ($catalogue['stock_value'] ?? 0), $symbol), number_format((float) ($catalogue['stock_qty'] ?? 0), 0) . ' units on hand'),
@@ -266,7 +431,92 @@ echo '</div>';
 
 echo '<div class="grid">';
 
-echo '<div class="panel"><h2>Sales by day</h2><div class="sub">' . e($period) . '</div>';
+echo '<section class="panel">';
+echo '<div class="chart-head"><div><h2>Sales by day of week</h2><div class="sub">Monday to Sunday - ' . e($period) . '</div></div>';
+echo '<div class="chart-total"><strong>' . e(money($weekdayTotal, $symbol)) . '</strong><span>' . number_format($weekdayBills) . ' bill' . ($weekdayBills === 1 ? '' : 's') . '</span></div></div>';
+echo '<div class="weekday-chart" role="img" aria-label="Sales by day of week, Monday to Sunday">';
+foreach ($weekdays as $weekday) {
+    $height = $weekdayMax > 0 && $weekday['revenue'] > 0 ? max(2, ($weekday['revenue'] / $weekdayMax) * 100) : 0;
+    $billLabel = $weekday['bills'] . ' bill' . ($weekday['bills'] === 1 ? '' : 's');
+    echo '<div class="weekday-col" title="' . e($weekday['name'] . ': ' . money($weekday['revenue'], $symbol) . ' - ' . $billLabel) . '">';
+    echo '<span class="weekday-value">' . e($weekday['revenue'] > 0 ? short_money($weekday['revenue'], $symbol) : '-') . '</span>';
+    echo '<div class="weekday-track"><div class="weekday-bar" style="height:' . number_format($height, 2, '.', '') . '%;background:' . e($weekday['color']) . '"></div></div>';
+    echo '<span class="weekday-label" style="color:' . e($weekday['color']) . '"><span class="long">' . e($weekday['name']) . '</span><span class="short">' . e($weekday['short']) . '</span></span>';
+    echo '</div>';
+}
+echo '</div></section>';
+
+echo '<section class="panel">';
+echo '<div class="chart-head"><div><h2>Famous items</h2><div class="sub">Top products by revenue - ' . e($period) . '</div></div>';
+echo '<div class="chart-total"><strong>' . e(money($productRevenue, $symbol)) . '</strong><span>' . e(number_format($productQty, 0)) . ' item' . (abs($productQty - 1) > 0.0005 ? 's' : '') . ' sold</span></div></div>';
+if (!$famousSegments || $productRevenue <= 0.004) {
+    echo '<div class="empty">No product sales in this period.</div>';
+} else {
+    $ringCircumference = 2 * M_PI * 64.0;
+    $ringGap = 3.0;
+    echo '<div class="ring-layout">';
+    echo '<div class="ring-figure">';
+    echo '<svg class="ring-chart" viewBox="0 0 180 180" role="img" aria-label="Famous items by revenue">';
+    echo '<circle class="ring-track" cx="90" cy="90" r="64" fill="none" stroke-width="20"></circle>';
+    echo '<g transform="rotate(-90 90 90)">';
+    $ringOffset = 0.0;
+    foreach ($famousSegments as $segment) {
+        $fraction = $famousTotal > 0 ? max(0.0, $segment['revenue'] / $famousTotal) : 0.0;
+        $length = $ringCircumference * $fraction;
+        $dash = max(0.0, $length - $ringGap);
+        if ($dash > 0.01) {
+            echo '<circle cx="90" cy="90" r="64" fill="none" stroke="' . e($segment['color']) . '" stroke-width="20" stroke-dasharray="' .
+                number_format($dash, 2, '.', '') . ' ' . number_format($ringCircumference, 2, '.', '') .
+                '" stroke-dashoffset="' . number_format(-$ringOffset, 2, '.', '') . '"></circle>';
+        }
+        $ringOffset += $length;
+    }
+    echo '</g>';
+    echo '<text class="ring-center-label" x="90" y="84" text-anchor="middle">Revenue</text>';
+    echo '<text class="ring-center-value" x="90" y="104" text-anchor="middle">' . e(short_money($famousTotal, $symbol)) . '</text>';
+    echo '</svg></div>';
+    echo '<div class="ring-legend">';
+    foreach ($famousSegments as $segment) {
+        $percent = $famousTotal > 0 ? ($segment['revenue'] / $famousTotal) * 100 : 0;
+        $meta = $segment['other']
+            ? 'Other products - ' . number_format($percent, 1) . '%'
+            : number_format($segment['qty'], 0) . ' sold - ' . number_format($percent, 1) . '%';
+        echo '<div class="ring-legend-row" title="' . e($segment['name'] . ': ' . money($segment['revenue'], $symbol)) . '">';
+        echo '<span class="ring-dot" style="background:' . e($segment['color']) . '"></span>';
+        echo '<div><span class="ring-legend-name">' . e($segment['name']) . '</span><span class="ring-legend-meta">' . e($meta) . '</span></div>';
+        echo '<span class="ring-legend-value">' . e(money($segment['revenue'], $symbol)) . '</span>';
+        echo '</div>';
+    }
+    echo '</div></div>';
+}
+echo '</section>';
+
+echo '</div>';
+
+echo '<section class="panel">';
+echo '<div class="chart-head"><div><h2>Monthly comparison</h2><div class="sub">Last 12 months - ' . e($monthly[0]['label']) . ' to ' . e($monthly[11]['label']) . '</div></div>';
+echo '<div class="chart-total"><strong>' . e(money($monthlyTotal, $symbol)) . '</strong><span>' . number_format($monthlyBills) . ' bill' . ($monthlyBills === 1 ? '' : 's') . '</span></div></div>';
+if ($monthlyMax <= 0) {
+    echo '<div class="empty">No sales in the last 12 months.</div>';
+} else {
+    echo '<div class="monthly-chart" role="img" aria-label="Monthly revenue for the last twelve months">';
+    foreach ($monthly as $month) {
+        $width = $monthlyMax > 0 && $month['revenue'] > 0 ? max(2, ($month['revenue'] / $monthlyMax) * 100) : 0;
+        $billLabel = $month['bills'] . ' bill' . ($month['bills'] === 1 ? '' : 's');
+        echo '<div class="month-row' . ($month['current'] ? ' is-current' : '') . '" title="' .
+            e($month['full'] . ': ' . money($month['revenue'], $symbol) . ' - ' . $billLabel) . '">';
+        echo '<span class="month-label">' . e($month['label']) . '</span>';
+        echo '<div class="month-track"><div class="month-bar" style="width:' . number_format($width, 2, '.', '') . '%"></div></div>';
+        echo '<span class="month-value">' . e($month['revenue'] > 0 ? short_money($month['revenue'], $symbol) : '-') . '<small>' . e($billLabel) . '</small></span>';
+        echo '</div>';
+    }
+    echo '</div>';
+}
+echo '</section>';
+
+echo '<div class="grid">';
+
+echo '<div class="panel"><h2>Daily sales</h2><div class="sub">' . e($period) . '</div>';
 if (!$dayRows) {
     echo '<div class="empty">No sales in this period.</div>';
 } else {
@@ -291,18 +541,6 @@ if (!$paymentRows) {
         $width = $maxPayment > 0 ? max(2, (int) round(((float) $row['total'] / $maxPayment) * 100)) : 0;
         echo '<tr><td>' . e(ucfirst($label)) . '</td><td class="num">' . (int) $row['bills'] . '</td><td class="num">' . e(money((float) $row['total'], $symbol)) . '</td>';
         echo '<td><div class="bar-wrap"><div class="bar" style="width:' . $width . '%"></div></div></td></tr>';
-    }
-    echo '</tbody></table>';
-}
-echo '</div>';
-
-echo '<div class="panel"><h2>Top products</h2><div class="sub">By revenue Ã‚Â· ' . e($period) . '</div>';
-if (!$topRows) {
-    echo '<div class="empty">No product sales in this period.</div>';
-} else {
-    echo '<table><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Revenue</th></tr></thead><tbody>';
-    foreach ($topRows as $row) {
-        echo '<tr><td>' . e($row['description']) . '</td><td class="num">' . e(number_format((float) $row['qty'], 0)) . '</td><td class="num">' . e(money((float) $row['revenue'], $symbol)) . '</td></tr>';
     }
     echo '</tbody></table>';
 }
@@ -349,6 +587,5 @@ if (!$recentRows) {
 echo '</div>';
 
 echo '</div>';
-echo '<footer>Generated ' . e(date('Y-m-d H:i')) . ' Ã‚Â· PowerPOS win online report Ã‚Â· read-only</footer>';
+echo '<footer>Generated ' . e(date('Y-m-d H:i')) . ' · PowerPOS win online report · read-only</footer>';
 echo '</main></body></html>';
-

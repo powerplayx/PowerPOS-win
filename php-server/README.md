@@ -60,10 +60,17 @@ What the page shows for the selected shop and period (7 / 30 / 90 days or all
 time):
 
 - revenue, bills, average bill, items sold, products, stock value, low-stock count;
-- sales by day and payment mix with bars;
-- top products by revenue, category stock summary;
+- sales by day of week in color-coded Monday-to-Sunday bars;
+- famous items by revenue as a ring chart;
+- monthly comparison as landscape bars for the last 12 months;
+- daily sales and payment mix tables;
+- category stock summary;
 - low-stock list and the 20 most recent sales;
 - the last sync time reported by the Windows app.
+
+The day-of-week and famous-items charts follow the selected period. The monthly
+comparison always shows a rolling window of the last 12 calendar months, so it
+stays useful even when the page is filtered to 7 or 30 days.
 
 It is read-only (only `SELECT` queries), has a print stylesheet, and refuses to
 run until the password is correct. `report-config.php` is denied by
