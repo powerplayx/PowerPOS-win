@@ -3,6 +3,7 @@ dist/
 shots/*
 !shots/ui-02-cart.png
 uitestdata/
+sim1000day.db
 *.msi
 *.zip
 *.wixpdb

@@ -213,6 +213,7 @@ namespace PowerPosWin
 
         private sealed class ReportCanvas : Control
         {
+            private const float DailyChartHeight = 228f;
             public ShopReport Report;
             public Shop Shop;
             public float MeasuredHeight { get { return Measure(); } }
@@ -226,7 +227,7 @@ namespace PowerPosWin
             private float Measure()
             {
                 if (Report == null) return 420f;
-                return 548f + Report.Payments.Count * 26f + Report.TopProducts.Count * 26f +
+                return 548f + 42f + DailyChartHeight + Report.Payments.Count * 26f + Report.TopProducts.Count * 26f +
                        Report.Days.Count * 26f + Report.LowStock.Count * 26f;
             }
 
@@ -256,6 +257,8 @@ namespace PowerPosWin
                 DrawCard(g, left + (cardWidth + gap) * 2f, y, cardWidth, "Items sold", Quantity.Format(Report.ItemCount), "Units / portions", Theme.Blue);
                 DrawCard(g, left + (cardWidth + gap) * 3f, y, cardWidth, "Average bill", Money.Format(Report.AverageBill, currency), "Revenue per bill", Theme.Amber);
                 y += 108f;
+
+                DrawDailyRevenueChart(g, left, ref y, width, Report, currency);
 
                 DrawSection(g, ref y, "Sales totals");
                 DrawLine(g, left, ref y, width, "Subtotal", Money.Format(Report.Subtotal, currency));
@@ -318,10 +321,159 @@ namespace PowerPosWin
                 using (SolidBrush dot = new SolidBrush(accent)) g.FillEllipse(dot, left + 14, top + 16, 8, 8);
                 Theme.Text(g, label, Theme.Font(8.5f), Theme.Muted, new RectangleF(left + 28, top + 10, width - 40, 18),
                     StringAlignment.Near, StringAlignment.Center, false, true);
-                Theme.Text(g, value, Theme.Bold(16f), Theme.Ink, new RectangleF(left + 14, top + 30, width - 28, 28),
+                float valueSize = 16f;
+                Font valueFont = Theme.Bold(valueSize);
+                while (valueSize > 9.5f && g.MeasureString(value, valueFont).Width > width - 28f)
+                {
+                    valueSize -= 0.5f;
+                    valueFont = Theme.Bold(valueSize);
+                }
+                Theme.Text(g, value, valueFont, Theme.Ink, new RectangleF(left + 14, top + 30, width - 28, 28),
                     StringAlignment.Near, StringAlignment.Center, false, true);
                 Theme.Text(g, hint, Theme.Font(8f), Theme.Muted, new RectangleF(left + 14, top + 62, width - 28, 16),
                     StringAlignment.Near, StringAlignment.Center, false, false);
+            }
+
+            private static void DrawDailyRevenueChart(Graphics g, float left, ref float y, float width, ShopReport report, string currency)
+            {
+                DrawSection(g, ref y, "Daily revenue comparison");
+
+                RectangleF card = new RectangleF(left, y, width, DailyChartHeight);
+                using (GraphicsPath path = Theme.RoundRect(card, 12f))
+                using (SolidBrush fill = new SolidBrush(Theme.Surface))
+                using (Pen pen = new Pen(Theme.Line, 1f))
+                {
+                    g.FillPath(fill, path);
+                    g.DrawPath(pen, path);
+                }
+
+                List<DailyPoint> days = BuildDailySeries(report);
+                double max = 0d;
+                double total = 0d;
+                int best = 0;
+                for (int i = 0; i < days.Count; i++)
+                {
+                    total += days[i].Total;
+                    if (days[i].Total > max)
+                    {
+                        max = days[i].Total;
+                        best = i;
+                    }
+                }
+                if (days.Count == 0 || max <= 0d)
+                {
+                    Theme.Text(g, "No sales for this period.", Theme.Font(9.5f), Theme.Muted,
+                        new RectangleF(left + 16f, y + (DailyChartHeight - 22f) / 2f, width - 32f, 22f),
+                        StringAlignment.Center, StringAlignment.Center, false, true);
+                    y += DailyChartHeight;
+                    return;
+                }
+
+                float innerLeft = left + 16f;
+                float innerRight = left + width - 16f;
+                float innerWidth = innerRight - innerLeft;
+                float plotLeft = innerLeft + 52f;
+                float plotRight = innerRight;
+                float plotTop = y + 48f;
+                float plotBottom = y + DailyChartHeight - 28f;
+                float plotHeight = plotBottom - plotTop;
+
+                Theme.Text(g, "Peak " + days[best].Day.ToString("d MMM", CultureInfo.InvariantCulture) + "  ·  " +
+                    ShortMoney(max, currency), Theme.Bold(8.8f), Theme.InkSoft,
+                    new RectangleF(innerLeft, y + 10f, innerWidth * 0.56f, 18f),
+                    StringAlignment.Near, StringAlignment.Center, false, true);
+                Theme.Text(g, "Average " + ShortMoney(total / days.Count, currency) + " / day",
+                    Theme.Font(8.5f), Theme.Muted,
+                    new RectangleF(innerLeft + innerWidth * 0.50f, y + 10f, innerWidth * 0.50f, 18f),
+                    StringAlignment.Far, StringAlignment.Center, false, true);
+
+                for (int step = 0; step <= 2; step++)
+                {
+                    float ratio = step / 2f;
+                    float lineY = plotBottom - plotHeight * ratio;
+                    using (Pen grid = new Pen(step == 0 ? Theme.LineStrong : Theme.Alpha(Theme.Line, 150), 1f))
+                        g.DrawLine(grid, plotLeft, lineY, plotRight, lineY);
+                    Theme.Text(g, step == 0 ? "0" : ShortMoney(max * ratio, currency), Theme.Font(7.5f), Theme.Muted,
+                        new RectangleF(left + 8f, lineY - 8f, 54f, 16f),
+                        StringAlignment.Far, StringAlignment.Center, false, false);
+                }
+
+                float slot = (plotRight - plotLeft) / days.Count;
+                float barWidth = Math.Max(3f, Math.Min(30f, slot * 0.64f));
+                using (SolidBrush normalBrush = new SolidBrush(Theme.Alpha(Theme.Blue, Theme.IsDark ? 215 : 195)))
+                using (SolidBrush peakBrush = new SolidBrush(Theme.Brand))
+                {
+                    for (int i = 0; i < days.Count; i++)
+                    {
+                        if (days[i].Total <= 0d) continue;
+                        float barHeight = Math.Max(2f, (float)(days[i].Total / max * plotHeight));
+                        float x = plotLeft + slot * i + (slot - barWidth) / 2f;
+                        RectangleF bar = new RectangleF(x, plotBottom - barHeight, barWidth, barHeight);
+                        using (GraphicsPath path = Theme.RoundTop(bar, Math.Min(4f, barWidth / 2f)))
+                            g.FillPath(i == best ? peakBrush : normalBrush, path);
+                    }
+                }
+
+                bool labelAll = days.Count <= 7;
+                for (int i = 0; i < days.Count; i++)
+                {
+                    if ((!labelAll && i != best) || days[i].Total <= 0d) continue;
+                    float barHeight = Math.Max(2f, (float)(days[i].Total / max * plotHeight));
+                    float centerX = plotLeft + slot * i + slot / 2f;
+                    float labelWidth = labelAll ? Math.Max(44f, slot - 4f) : 90f;
+                    float labelLeft = Math.Max(plotLeft, Math.Min(centerX - labelWidth / 2f, plotRight - labelWidth));
+                    Theme.Text(g, ShortMoney(days[i].Total, currency),
+                        i == best ? Theme.Bold(7.8f) : Theme.Font(7.5f),
+                        i == best ? Theme.Brand : Theme.Muted,
+                        new RectangleF(labelLeft, plotBottom - barHeight - 16f, labelWidth, 14f),
+                        StringAlignment.Center, StringAlignment.Center, false, false);
+                }
+
+                for (int i = 0; i < days.Count; i++)
+                {
+                    string label = days.Count <= 7
+                        ? days[i].Day.ToString("ddd d", CultureInfo.InvariantCulture)
+                        : days[i].Day.Day.ToString(CultureInfo.InvariantCulture);
+                    Theme.Text(g, label, Theme.Font(7.4f), i == best ? Theme.Brand : Theme.Muted,
+                        new RectangleF(plotLeft + slot * i, plotBottom + 6f, slot, 16f),
+                        StringAlignment.Center, StringAlignment.Center, false, false);
+                }
+
+                y += DailyChartHeight;
+            }
+
+            private static List<DailyPoint> BuildDailySeries(ShopReport report)
+            {
+                Dictionary<string, ReportDay> byDay = new Dictionary<string, ReportDay>();
+                foreach (ReportDay day in report.Days) byDay[day.Day] = day;
+                List<DailyPoint> points = new List<DailyPoint>();
+                DateTime last = report.To.Date.AddDays(-1);
+                for (DateTime day = report.From.Date; day <= last; day = day.AddDays(1))
+                {
+                    ReportDay found;
+                    DailyPoint point = new DailyPoint();
+                    point.Day = day;
+                    point.Total = byDay.TryGetValue(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), out found)
+                        ? found.Total : 0d;
+                    points.Add(point);
+                }
+                return points;
+            }
+
+            private static string ShortMoney(double value, string symbol)
+            {
+                double absolute = Math.Abs(value);
+                if (absolute >= 1000000d)
+                    return symbol + (value / 1000000d).ToString("0.0", CultureInfo.InvariantCulture) + "M";
+                if (absolute >= 1000d)
+                    return symbol + (value / 1000d).ToString("0.0", CultureInfo.InvariantCulture) + "K";
+                return symbol + value.ToString("0", CultureInfo.InvariantCulture);
+            }
+
+            private sealed class DailyPoint
+            {
+                public DateTime Day;
+                public double Total;
             }
 
             private static void DrawSection(Graphics g, ref float y, string title)
