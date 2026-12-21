@@ -182,6 +182,13 @@ namespace PowerPosWin
             Body.Controls.Add(_error);
             _error.Name = "error";
 
+            Label versionLabel = MakeLabel("Version " + Application.ProductVersion, 8.8f, Theme.Muted, false);
+            versionLabel.Name = "versionLabel";
+            versionLabel.Width = 200;
+            versionLabel.Height = 24;
+            Footer.Controls.Add(versionLabel);
+            versionLabel.Location = new Point(26, (Footer.Height - versionLabel.Height) / 2);
+
             AddFooterButton("Cancel", ButtonVariant.Outline, 104, delegate { RequestCancel("Discard unsaved shop settings?"); }, null);
             AddFooterButton("Save settings", ButtonVariant.Primary, 160, delegate { Save(); }, IconKind.Check);
             Body.Resize += delegate { LayoutBody(); };

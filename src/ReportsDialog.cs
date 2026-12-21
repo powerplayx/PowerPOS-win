@@ -16,9 +16,13 @@ namespace PowerPosWin
         private readonly Shop _shop;
         private readonly User _user;
         private readonly DropdownField _range;
+        private readonly TextField _fromDate;
+        private readonly TextField _toDate;
+        private readonly FlatButton _showDates;
         private readonly Label _rangeLabel;
         private readonly Panel _scroll;
         private readonly ReportCanvas _canvas;
+        private bool _syncingDates;
 
         public ReportsDialog(Repo repo, Shop shop, User user)
             : base("Reports", "Sales, payment and stock summary for your shop.", 1000, 720)
@@ -32,9 +36,48 @@ namespace PowerPosWin
             Body.Controls.Add(periodLabel);
             _range = new DropdownField();
             _range.AccessibleName = "Report period";
-            _range.SetItems(new string[] { "Today", "Last 7 days", "Last 30 days", "This month" });
-            _range.SelectionChanged += delegate { LoadReport(); };
+            _range.SetItems(new string[] { "Today", "Last 7 days", "Last 30 days", "This month", "Custom range" });
+            _range.SelectionChanged += delegate { RangePresetChanged(); };
             Body.Controls.Add(_range);
+
+            Label fromLabel = MakeLabel("From date", 8.8f, Theme.Muted, false);
+            fromLabel.Name = "fromDateLabel";
+            Body.Controls.Add(fromLabel);
+            _fromDate = new TextField();
+            _fromDate.Height = 40;
+            _fromDate.Placeholder = "yyyy-MM-dd";
+            _fromDate.AccessibleName = "Report from date";
+            _fromDate.Name = "fromDate";
+            _fromDate.TextChanged += delegate { DateFieldChanged(); };
+            _fromDate.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; ApplyCustomRange(); }
+            };
+            Body.Controls.Add(_fromDate);
+
+            Label toLabel = MakeLabel("To date", 8.8f, Theme.Muted, false);
+            toLabel.Name = "toDateLabel";
+            Body.Controls.Add(toLabel);
+            _toDate = new TextField();
+            _toDate.Height = 40;
+            _toDate.Placeholder = "yyyy-MM-dd";
+            _toDate.AccessibleName = "Report to date";
+            _toDate.Name = "toDate";
+            _toDate.TextChanged += delegate { DateFieldChanged(); };
+            _toDate.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; ApplyCustomRange(); }
+            };
+            Body.Controls.Add(_toDate);
+
+            _showDates = new FlatButton();
+            _showDates.Text = "Show";
+            _showDates.Variant = ButtonVariant.Outline;
+            _showDates.Font = Theme.Bold(9f);
+            _showDates.AccessibleName = "Apply custom report dates";
+            _showDates.Name = "applyDates";
+            _showDates.Click += delegate { ApplyCustomRange(); };
+            Body.Controls.Add(_showDates);
 
             _rangeLabel = MakeLabel("", 9.5f, Theme.InkSoft, true);
             _rangeLabel.Name = "rangeLabel";
@@ -49,6 +92,10 @@ namespace PowerPosWin
             _canvas = new ReportCanvas();
             _canvas.Shop = _shop;
             _scroll.Controls.Add(_canvas);
+
+            DateTime initialFrom, initialTo;
+            PresetRange(_range.SelectedIndex, out initialFrom, out initialTo);
+            SetDateFields(initialFrom, initialTo);
 
             AddFooterButton("Close", ButtonVariant.Outline, 100, delegate { DialogResult = DialogResult.OK; Close(); }, null);
             AddFooterButton("Export CSV", ButtonVariant.Outline, 132, delegate { ExportCsv(); }, IconKind.Upload);
@@ -68,7 +115,14 @@ namespace PowerPosWin
             Control label = FindControl("periodLabel");
             if (label != null) label.SetBounds(left, 6, 80, 18);
             _range.SetBounds(left, 24, 190, 40);
-            _rangeLabel.SetBounds(left + 204, 24, width - 204, 40);
+            Control fromLabel = FindControl("fromDateLabel");
+            if (fromLabel != null) fromLabel.SetBounds(left + 204, 6, 150, 18);
+            _fromDate.SetBounds(left + 204, 24, 150, 40);
+            Control toLabel = FindControl("toDateLabel");
+            if (toLabel != null) toLabel.SetBounds(left + 364, 6, 150, 18);
+            _toDate.SetBounds(left + 364, 24, 150, 40);
+            _showDates.SetBounds(left + 524, 24, 90, 40);
+            _rangeLabel.SetBounds(left + 626, 24, width - 626, 40);
             _scroll.SetBounds(left, 76, width, Body.Height - 84);
             _canvas.Width = Math.Max(600, _scroll.ClientSize.Width - 22);
             LayoutCanvas();
@@ -87,20 +141,75 @@ namespace PowerPosWin
         private void LoadReport()
         {
             DateTime from, to;
-            Period(out from, out to);
-            ShopReport data = _repo.GetReport(_shop.Id, from, to);
+            string error;
+            if (!TryReadDates(out from, out to, out error))
+            {
+                _rangeLabel.ForeColor = Theme.Red;
+                _rangeLabel.Text = error;
+                return;
+            }
+
+            UseWaitCursor = true;
+            ShopReport data;
+            try
+            {
+                data = _repo.GetReport(_shop.Id, from, to.AddDays(1));
+            }
+            finally
+            {
+                UseWaitCursor = false;
+            }
             _canvas.Report = data;
+            _rangeLabel.ForeColor = Theme.InkSoft;
             _rangeLabel.Text = from.ToString("d MMM yyyy", CultureInfo.InvariantCulture) + "  –  " +
-                               to.AddDays(-1).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+                               to.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
             _canvas.Invalidate();
             LayoutCanvas();
         }
 
-        private void Period(out DateTime from, out DateTime to)
+        private void RangePresetChanged()
+        {
+            if (_syncingDates) return;
+            if (_range.SelectedIndex >= 0 && _range.SelectedIndex <= 3)
+            {
+                DateTime from, to;
+                PresetRange(_range.SelectedIndex, out from, out to);
+                SetDateFields(from, to);
+            }
+            LoadReport();
+        }
+
+        private void DateFieldChanged()
+        {
+            if (_syncingDates) return;
+            if (_range.SelectedIndex != 4) _range.SelectItem("Custom range");
+        }
+
+        private void ApplyCustomRange()
+        {
+            if (_range.SelectedIndex != 4) _range.SelectItem("Custom range");
+            LoadReport();
+        }
+
+        private void SetDateFields(DateTime from, DateTime to)
+        {
+            _syncingDates = true;
+            try
+            {
+                _fromDate.Text = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                _toDate.Text = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                _syncingDates = false;
+            }
+        }
+
+        private static void PresetRange(int index, out DateTime from, out DateTime to)
         {
             DateTime today = DateTime.Today;
-            to = today.AddDays(1);
-            switch (_range.SelectedIndex)
+            to = today;
+            switch (index)
             {
                 case 1:
                     from = today.AddDays(-6);
@@ -115,6 +224,56 @@ namespace PowerPosWin
                     from = today;
                     break;
             }
+        }
+
+        private bool TryReadDates(out DateTime from, out DateTime to, out string error)
+        {
+            from = DateTime.MinValue;
+            to = DateTime.MinValue;
+            error = "";
+            if (!TryParseDate(_fromDate.Text, out from))
+            {
+                error = "Enter a valid From date (yyyy-MM-dd).";
+                return false;
+            }
+            if (!TryParseDate(_toDate.Text, out to))
+            {
+                error = "Enter a valid To date (yyyy-MM-dd).";
+                return false;
+            }
+            if (from > to)
+            {
+                error = "From date must be on or before To date.";
+                return false;
+            }
+            if (to > DateTime.Today)
+            {
+                error = "To date cannot be after today.";
+                return false;
+            }
+            if ((to - from).TotalDays + 1d > 3660d)
+            {
+                error = "Choose a date range of 10 years or less.";
+                return false;
+            }
+            return true;
+        }
+
+        private static bool TryParseDate(string text, out DateTime date)
+        {
+            date = DateTime.MinValue;
+            string value = (text ?? "").Trim();
+            if (value.Length == 0) return false;
+            string[] formats = new string[]
+            {
+                "yyyy-MM-dd", "yyyy-M-d", "yyyy/MM/dd", "yyyy/M/d",
+                "d/M/yyyy", "dd/MM/yyyy", "d-M-yyyy", "dd-MM-yyyy",
+                "d MMM yyyy", "dd MMM yyyy", "d MMMM yyyy", "dd MMMM yyyy"
+            };
+            if (!DateTime.TryParseExact(value, formats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out date))
+                return false;
+            date = date.Date;
+            return true;
         }
 
         private void ExportCsv()
@@ -377,8 +536,9 @@ namespace PowerPosWin
                 float plotTop = y + 48f;
                 float plotBottom = y + DailyChartHeight - 28f;
                 float plotHeight = plotBottom - plotTop;
+                double spanDays = (days[days.Count - 1].Day - days[0].Day).TotalDays;
 
-                Theme.Text(g, "Peak " + days[best].Day.ToString("d MMM", CultureInfo.InvariantCulture) + "  ·  " +
+                Theme.Text(g, "Peak " + days[best].Day.ToString(spanDays > 365d ? "d MMM yyyy" : "d MMM", CultureInfo.InvariantCulture) + "  ·  " +
                     ShortMoney(max, currency), Theme.Bold(8.8f), Theme.InkSoft,
                     new RectangleF(innerLeft, y + 10f, innerWidth * 0.56f, 18f),
                     StringAlignment.Near, StringAlignment.Center, false, true);
@@ -399,7 +559,7 @@ namespace PowerPosWin
                 }
 
                 float slot = (plotRight - plotLeft) / days.Count;
-                float barWidth = Math.Max(3f, Math.Min(30f, slot * 0.64f));
+                float barWidth = Math.Max(1f, Math.Min(30f, slot * 0.64f));
                 using (SolidBrush normalBrush = new SolidBrush(Theme.Alpha(Theme.Blue, Theme.IsDark ? 215 : 195)))
                 using (SolidBrush peakBrush = new SolidBrush(Theme.Brand))
                 {
@@ -407,8 +567,9 @@ namespace PowerPosWin
                     {
                         if (days[i].Total <= 0d) continue;
                         float barHeight = Math.Max(2f, (float)(days[i].Total / max * plotHeight));
-                        float x = plotLeft + slot * i + (slot - barWidth) / 2f;
-                        RectangleF bar = new RectangleF(x, plotBottom - barHeight, barWidth, barHeight);
+                        float drawWidth = i == best ? Math.Max(barWidth, 2f) : barWidth;
+                        float x = plotLeft + slot * i + (slot - drawWidth) / 2f;
+                        RectangleF bar = new RectangleF(x, plotBottom - barHeight, drawWidth, barHeight);
                         using (GraphicsPath path = Theme.RoundTop(bar, Math.Min(4f, barWidth / 2f)))
                             g.FillPath(i == best ? peakBrush : normalBrush, path);
                     }
@@ -429,14 +590,44 @@ namespace PowerPosWin
                         StringAlignment.Center, StringAlignment.Center, false, false);
                 }
 
+                bool labelAllDays = days.Count <= 31;
+                bool weekdayLabels = days.Count <= 7;
+                bool[] showLabel = new bool[days.Count];
+                if (labelAllDays)
+                {
+                    for (int i = 0; i < showLabel.Length; i++) showLabel[i] = true;
+                }
+                else
+                {
+                    int labelCount = Math.Min(8, days.Count);
+                    for (int k = 0; k < labelCount; k++)
+                    {
+                        int index = (int)Math.Round(k * (days.Count - 1d) / (labelCount - 1d));
+                        showLabel[index] = true;
+                    }
+                }
                 for (int i = 0; i < days.Count; i++)
                 {
-                    string label = days.Count <= 7
-                        ? days[i].Day.ToString("ddd d", CultureInfo.InvariantCulture)
-                        : days[i].Day.Day.ToString(CultureInfo.InvariantCulture);
+                    if (!showLabel[i]) continue;
+                    string label;
+                    if (weekdayLabels) label = days[i].Day.ToString("ddd d", CultureInfo.InvariantCulture);
+                    else if (labelAllDays) label = days[i].Day.Day.ToString(CultureInfo.InvariantCulture);
+                    else if (spanDays > 365d) label = days[i].Day.ToString("MMM yy", CultureInfo.InvariantCulture);
+                    else label = days[i].Day.ToString("d MMM", CultureInfo.InvariantCulture);
+                    RectangleF labelRect;
+                    if (labelAllDays)
+                    {
+                        labelRect = new RectangleF(plotLeft + slot * i, plotBottom + 6f, slot, 16f);
+                    }
+                    else
+                    {
+                        float centerX = plotLeft + slot * i + slot / 2f;
+                        float labelWidth = 76f;
+                        labelRect = new RectangleF(Math.Max(plotLeft, Math.Min(centerX - labelWidth / 2f, plotRight - labelWidth)),
+                            plotBottom + 6f, labelWidth, 16f);
+                    }
                     Theme.Text(g, label, Theme.Font(7.4f), i == best ? Theme.Brand : Theme.Muted,
-                        new RectangleF(plotLeft + slot * i, plotBottom + 6f, slot, 16f),
-                        StringAlignment.Center, StringAlignment.Center, false, false);
+                        labelRect, StringAlignment.Center, StringAlignment.Center, false, false);
                 }
 
                 y += DailyChartHeight;
